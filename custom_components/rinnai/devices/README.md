@@ -119,3 +119,22 @@ to other device families and must not be reused here.
 Daily/monthly/yearly `airConsumption` HTTP series already use m³; do not divide them
 by 10000. The scaling of the separate raw MQTT `gasConsumption` counter is independent.
 
+## E86/E88 energy frames and diagnostics
+
+E86/E88 push `ptn=J05` (`egy`) energy frames on both `inf/` and `stg/`:
+
+| Topic | Field | Encoding |
+|---|---|---|
+| `inf/` | `hotWaterBurningTimes` | 4-byte hex counter, cumulative ignition times |
+| `inf/` | `gasConsumption` | 8-byte hex counter; divide by 10000 for m³ |
+| `stg/` | `totalPowerSupplyTime` | 2-byte hex counter in hours; displayed in days (÷24) |
+| `stg/` | `totalHotWaterBurningTime` | 2-byte hex counter; displayed in hours |
+
+The client now accepts these frames on both topics. Previously only `stg/` was handled,
+so the E86/E88 counters pushed on `inf/` never updated. Boilers keep using `stg/`.
+
+`childLock`, `faucetNotCloseSign`, and `hotWaterUseableSign` are exposed as diagnostic
+entities. `totalPowerSupplyTime` is displayed in days (÷24), while
+`totalHotWaterBurningTime` stays in hours. These energy/cumulative sensors are
+experimental and only appear when the `experimental_sensors` option is enabled.
+
