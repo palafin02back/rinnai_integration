@@ -1497,3 +1497,50 @@ async def test_g58_combined_writes_preserve_latest_setpoint_and_device_bounds(en
     device.state_manager = RinnaiStateManager()
     await water.async_set_temperature(temperature=45)
     assert len(coordinator.commands) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model, raw, label, command", [
+    ("02720E66", "C2", "低温", {"lowTempMode": "01"}),
+    ("02720E76", "82", "低温", {"lowTempMode": "01"}),
+    ("02720E76", "C4", "浴缸", {"bathtubMode": "01"}),
+    ("02720E76", "88", "按摩水", {"massageMode": "01"}),
+    ("0F090011", "0", "制冷", {"operationMode": "00"}),
+    ("0F090011", "01", "制热", {"operationMode": "01"}),
+    ("0F090011", "02", "地暖", {"operationMode": "02"}),
+    ("0F090011", "03", "地暖制热", {"operationMode": "03"}),
+    ("0F090011", "04", "送风", {"operationMode": "04"}),
+])
+async def test_app_mode_readback_and_command(entity_modules, model, raw, label, command):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    config = next(item for item in profile["entities"]["select"] if item["key"] == "operation_mode")
+    coordinator = StubCoordinator({"operationMode": raw}, profile["state_mapping"])
+    entity = entity_modules.select.RinnaiCommandSelect(coordinator, "dev1", config)
+    assert entity._attr_current_option == label
+    await entity.async_select_option(label)
+    assert coordinator.commands == [command]
+
+
+@pytest.mark.parametrize("raw, expected", [("01", True), ("00", False), ("81", True), ("80", False)])
+def test_heat_pump_main_unit_power_report(entity_modules, raw, expected):
+    profile = json.loads((RINNAI_ROOT / "devices/0F090011A.json").read_text())
+    config = next(item for item in profile["entities"]["switch"] if item["key"] == "hp_unit_power")
+    coordinator = StubCoordinator({"hpUnitPower": raw}, profile["state_mapping"])
+    entity = entity_modules.switch.RinnaiCommandSwitch(coordinator, "dev1", config)
+    assert entity._attr_is_on is expected
+
+
+@pytest.mark.parametrize("state, expected", [
+    ({"returnWaterTemp": 0.0, "hpUnitReturnWaterTemperature": 26}, 0.0),
+    ({"returnWaterTemp": -1.0}, -1.0),
+    ({"hpUnitReturnWaterTemperature": 26}, 26),
+    ({"returnWaterTemp": None, "hpUnitReturnWaterTemperature": 26}, 26),
+    ({}, None),
+])
+def test_heat_pump_return_sensor_fallback(entity_modules, state, expected):
+    profile = json.loads((RINNAI_ROOT / "devices/0F090011A.json").read_text())
+    config = next(item for item in profile["entities"]["sensor"] if item["key"] == "hp_unit_return_water_temperature")
+    coordinator = StubCoordinator(state, profile["state_mapping"])
+    entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
+    entity._update_attributes()
+    assert entity._attr_native_value == expected

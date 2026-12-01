@@ -232,3 +232,30 @@ def test_g58_issue4_temperature_report(model_modules):
     device.update_state({"hotWaterTempSetting": "3700", "heatTempSetting": "3C00"})
     assert device.state.raw_data["hotWaterTempSetting"] == 55
     assert device.state.raw_data["heatTempSetting"] == 60
+
+
+@pytest.mark.parametrize("model", ["02720E66", "02720E76"])
+@pytest.mark.parametrize("raw", ["28", "2800", 40])
+def test_relative_water_heater_temperature_reports(model_modules, model, raw):
+    device = model_modules.RinnaiDevice("heater")
+    device.update_from_api_data({"deviceType": model})
+    device.update_state({"hotWaterTempSetting": raw})
+    assert device.state.raw_data["hotWaterTempSetting"] == 40
+
+
+@pytest.mark.parametrize("model", ["0272000D", "02720010", "0272001C", "02720022"])
+def test_absolute_water_heater_fractional_report(model_modules, model):
+    device = model_modules.RinnaiDevice("heater")
+    device.update_from_api_data({"deviceType": model})
+    device.update_state({"hotWaterTempSetting": "2805"})
+    assert device.state.raw_data["hotWaterTempSetting"] == 40.5
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("00F5", 24.5), ("FFF6", -1.0), ("0000", 0.0), ("broken", None),
+])
+def test_heat_pump_return_temperature_report(model_modules, raw, expected):
+    device = model_modules.RinnaiDevice("pump")
+    device.update_from_api_data({"deviceType": "0F090011A"})
+    device.update_state({"returnWaterTemp": raw})
+    assert device.state.raw_data["returnWaterTemp"] == expected

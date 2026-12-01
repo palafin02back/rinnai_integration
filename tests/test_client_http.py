@@ -300,8 +300,12 @@ async def test_save_schedule_uses_channel_specific_type(client_module):
     ("0F060016", {"tempSetting": "2D003705"}, "", "1"),
     ("0F060016", {"operationMode": "00", "rapidHeatingSetting": "00", "heatingReservationSetting": "31"}, "", "3"),
     ("0F06000C", {"summerWinter": "31"}, "1234", "1"),
+    ("0F090004", {"roomTempSetting": "14"}, "1234", "1"),
+    ("0F090011", {"operationMode": "04"}, "", "1"),
+    ("0F090011A", {"hpUnitPower": "01"}, "", "1"),
+    ("0F070006", {"forceRegen": "01"}, "", "1"),
 ])
-async def test_boiler_mqtt_set_envelope(client_module, model, command, expected_code, expected_sum):
+async def test_device_mqtt_set_envelope(client_module, model, command, expected_code, expected_sum):
     import json
 
     profile = Path(__file__).parents[1] / "custom_components" / "rinnai" / "devices" / f"{model}.json"
