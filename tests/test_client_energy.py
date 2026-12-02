@@ -20,6 +20,8 @@ from typing import Any
 
 import pytest
 
+from .test_entity_commands import StubCoordinator, entity_modules
+
 ROOT = Path(__file__).resolve().parents[1]
 RINNAI_ROOT = ROOT / "custom_components" / "rinnai"
 CORE_DIR = RINNAI_ROOT / "core"
@@ -343,3 +345,100 @@ async def test_info_frame_with_state_and_energy_payloads_merges_both(client_env)
         "burningState": "1",
         "gasConsumption": "00000000000ACD8B",
     }
+
+
+@pytest.mark.asyncio
+async def test_online_and_partial_frames_reach_coordinator(client_env, monkeypatch):
+    """Replay two E88 counters after an offline event, then restore older data."""
+    from unittest.mock import AsyncMock, Mock
+
+    for name, attr, value in [
+        ("homeassistant.exceptions", "HomeAssistantError", Exception),
+        ("homeassistant.helpers.storage", "Store", object),
+        ("homeassistant.helpers.update_coordinator", "DataUpdateCoordinator", object),
+        ("homeassistant.util", "dt", object),
+    ]:
+        module = ModuleType(name)
+        setattr(module, attr, value)
+        monkeypatch.setitem(sys.modules, name, module)
+    coordinator_module = importlib.import_module("custom_components.rinnai.coordinator")
+    client_env.client_module.config_manager.load_configs(str(RINNAI_ROOT / "devices"))
+    device = coordinator_module.RinnaiDevice(device_id=DEVICE_ID)
+    device.update_from_api_data({"deviceType": "0272000E", "online": "1"})
+    client, mqtt = await _ready_client(client_env, device.config)
+    coordinator = object.__new__(coordinator_module.RinnaiCoordinator)
+    coordinator._devices = {DEVICE_ID: device}
+    coordinator.data = {}
+    coordinator.async_set_updated_data = Mock()
+    coordinator._energy_data_loaded = True
+    coordinator._store = SimpleNamespace(async_save=AsyncMock(), async_load=AsyncMock(
+        return_value={DEVICE_ID: {"hotWaterBurningTimes": 9, "gasConsumption": 12.5}}
+    ))
+    tasks = []
+    coordinator.hass = SimpleNamespace(create_task=tasks.append)
+    client.register_callback(DEVICE_ID, lambda data: coordinator._handle_device_update(DEVICE_ID, data))
+
+    _deliver(mqtt, INFO_TOPIC.replace("/inf/", "/sys/"), {"ptn": "JA3", "online": "0"})
+    assert not device.online
+    _deliver(mqtt, INFO_TOPIC.replace("/inf/", "/sys/"), {"ptn": "JA3", "online": "01"})
+    assert device.online
+    _deliver(mqtt, INFO_TOPIC, {"ptn": "J05", "egy": [{"hotWaterBurningTimes": "00000650"}]})
+    assert device.online
+    assert device.state.raw_data["hotWaterBurningTimes"] == 1616
+    _deliver(mqtt, ENERGY_TOPIC, {"ptn": "J05", "egy": [
+        {"totalPowerSupplyTime": "06F2"}, {"totalHotWaterBurningTime": "0049"},
+    ]})
+    assert device.state.raw_data["totalPowerSupplyTime"] == pytest.approx(1778 / 24)
+    assert device.state.raw_data["totalHotWaterBurningTime"] == 73
+    await coordinator._load_energy_data()
+    assert device.state.raw_data["hotWaterBurningTimes"] == 1616
+    assert device.state.raw_data["gasConsumption"] == 12.5
+    _deliver(mqtt, INFO_TOPIC, {"ptn": "J00", "code": "FFFF", "enl": [
+        {"id": "burningState", "data": "1"},
+    ]})
+    assert len(tasks) == 2
+    for task in tasks:
+        await task
+    assert coordinator._store.async_save.await_args.args[0][DEVICE_ID]["hotWaterBurningTimes"] == 1616
+
+
+@pytest.mark.asyncio
+async def test_invalid_and_missing_counters_preserve_last_report(client_env):
+    from unittest.mock import AsyncMock
+
+    client, mqtt = await _ready_client(client_env)
+    key = "hotWaterBurningTimes"
+    for value in ["0065", None, False, "", "-1", "bad!", -2]:
+        _deliver(mqtt, INFO_TOPIC, {"ptn": "J05", "egy": [{key: value}]})
+    _deliver(mqtt, INFO_TOPIC, {"code": "FFFF", "enl": [{"id": key, "data": None}]})
+    client._authenticated_request = AsyncMock(return_value={"success": True, "data": {"power": "01"}})
+    assert await client.fetch_device_state(DEVICE_ID)
+    assert client.device_states[DEVICE_ID] == {key: "0065", "power": "01"}
+    _deliver(mqtt, ENERGY_TOPIC, {"ptn": "J05", "egy": [{key: "0000"}]})
+    assert client.device_states[DEVICE_ID][key] == "0000"
+
+
+@pytest.mark.parametrize("model", ["0F060016", "0F060G55", "0F060001", "0F06000C", "0272000E", "02720E86"])
+def test_experimental_meter_defaults_and_zero_reset(entity_modules, model):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    mapping = profile["state_mapping"]
+    coordinator = StubCoordinator({}, mapping)
+    expected = {"gas_usage", "hot_water_burning_times", "total_hot_water_burning_time"}
+    if model.startswith("0F"):
+        expected.update({"heating_burning_times", "total_heating_burning_time"})
+    if model != "0F060001":
+        expected.add("total_power_supply_time")
+    if model in {"0F060016", "0F060G55", "0F06000C"}:
+        expected.add("supply_time")
+    for key in expected:
+        config = next(s for s in profile["entities"]["sensor"] if s["key"] == key)
+        entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
+        assert entity._attr_entity_registry_enabled_default is False
+        enabled = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config, True)
+        assert getattr(enabled, "_attr_entity_registry_enabled_default", True)
+        enabled._restored_native_value = 99
+        enabled._update_attributes()
+        assert enabled._attr_native_value == 99
+        coordinator.state.raw_data[mapping[key]] = 0
+        enabled._update_attributes()
+        assert enabled._attr_native_value == 0

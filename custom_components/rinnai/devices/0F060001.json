@@ -361,7 +361,26 @@
                 "state_class": "total_increasing",
                 "unit_of_measurement": "m³",
                 "entity_category": "diagnostic",
-                "state_attribute": "gas_usage"
+                "state_attribute": "gas_usage",
+                "experimental": true
+            },
+            {
+                "key": "heating_burning_times",
+                "name": "采暖点火次数",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "次",
+                "entity_category": "diagnostic",
+                "state_attribute": "heating_burning_times",
+                "experimental": true
+            },
+            {
+                "key": "hot_water_burning_times",
+                "name": "热水点火次数",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "次",
+                "entity_category": "diagnostic",
+                "state_attribute": "hot_water_burning_times",
+                "experimental": true
             },
             {
                 "key": "total_heating_burning_time",
@@ -370,7 +389,8 @@
                 "state_class": "total_increasing",
                 "unit_of_measurement": "h",
                 "entity_category": "diagnostic",
-                "state_attribute": "total_heating_burning_time"
+                "state_attribute": "total_heating_burning_time",
+                "experimental": true
             },
             {
                 "key": "total_hot_water_burning_time",
@@ -379,7 +399,8 @@
                 "state_class": "total_increasing",
                 "unit_of_measurement": "h",
                 "entity_category": "diagnostic",
-                "state_attribute": "total_hot_water_burning_time"
+                "state_attribute": "total_hot_water_burning_time",
+                "experimental": true
             },
             {
                 "key": "heating_reservation",

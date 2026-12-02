@@ -119,22 +119,38 @@ to other device families and must not be reused here.
 Daily/monthly/yearly `airConsumption` HTTP series already use m³; do not divide them
 by 10000. The scaling of the separate raw MQTT `gasConsumption` counter is independent.
 
-## E86/E88 energy frames and diagnostics
+## 家用设备的 MQTT 累计计数
 
-E86/E88 push `ptn=J05` (`egy`) energy frames on both `inf/` and `stg/`:
+设置 → 设备与服务 → Rinnai → 配置 → 启用实验性传感器。此选项默认关闭，控制 HA 实体的启用状态。集成仍会接收设备推送并缓存已识别的字段。打开选项时，已有读数可直接使用。尚未上报且没有历史值的实体显示未知。
 
-| Topic | Field | Encoding |
+| 机型 | 实验性实体 | 依据与范围 |
 |---|---|---|
-| `inf/` | `hotWaterBurningTimes` | 4-byte hex counter, cumulative ignition times |
-| `inf/` | `gasConsumption` | 8-byte hex counter; divide by 10000 for m³ |
-| `stg/` | `totalPowerSupplyTime` | 2-byte hex counter in hours; displayed in days (÷24) |
-| `stg/` | `totalHotWaterBurningTime` | 2-byte hex counter; displayed in hours |
+| E88 | 热水点火次数、累计通电时间、热水累计燃烧时间、累计用气 | PR #26 提供两条脱敏实机报文，见下表 |
+| E86 | 与 E88 相同 | App 将 E88 的设置页映射到 E86，E86 独立上报情况待实机确认 |
+| G56 | 采暖和热水各自的点火次数、燃烧时间，累计通电时间、实际使用时间、累计用气 | 已有 G56 实机样例和解码测试 |
+| G55、G58 | 采暖和热水各自的点火次数、燃烧时间，累计通电时间、实际使用时间、累计用气 | 已有型号字段表、单位换算与 G56 一致。仅在设备提供相应字段时更新，尚缺这两个型号的独立样例 |
+| Q85 | 采暖和热水各自的点火次数、燃烧时间、累计用气 | 两项原有燃烧时长也受实验选项控制。已识别的通电和实际使用原始字段缺少独立的单位证据，暂不公开为时长实体 |
+| E32 | 热水点火次数、累计用气 | 沿用现有字段映射。其他 E 系没有套用 E88 的累计字段 |
 
-The client now accepts these frames on both topics. Previously only `stg/` was handled,
-so the E86/E88 counters pushed on `inf/` never updated. Boilers keep using `stg/`.
+升级后，G58 和 Q85 原有的 MQTT 用气实体、Q85 原有的两项燃烧时长都跟随实验开关。使用这些实体的自动化需要打开此选项。HTTP 日、月、年用量实体独立于此选项。
 
-`childLock`, `faucetNotCloseSign`, and `hotWaterUseableSign` are exposed as diagnostic
-entities. `totalPowerSupplyTime` is displayed in days (÷24), while
-`totalHotWaterBurningTime` stays in hours. These energy/cumulative sensors are
-experimental and only appear when the `experimental_sensors` option is enabled.
+### E88 实机报文回放
 
+| MQTT 主题 | J05 的字段 | 报文原值 | 按 PR #26 的单位换算 |
+|---|---|---|---|
+| `inf/` | `hotWaterBurningTimes` | `00000650` | 热水点火 1616 次 |
+| `inf/` | `gasConsumption` | `00000000000ACD8B` | 70.7979 m³ |
+| `stg/` | `totalPowerSupplyTime` | `06F2` | 1778 小时，HA 显示约 74.08 天 |
+| `stg/` | `totalHotWaterBurningTime` | `0049` | 73 小时 |
+
+E86/E88 的童锁、水流和供热水标志是独立诊断实体。累计值直接取设备计数器，两次推送之间维持最近一次有效读数。集成不通过燃烧状态跳变推算点火次数。
+
+### App 对照
+
+核对版本为林内智家 Android 3.12.0（4033），APK SHA-256 为 `8345424d02d15ca503528393e998f27a2abbb78f68cb32dc9364607e5441f589`。
+
+- `ControlRepo.getDeviceListV2` 的家用设备订阅路径包含 `sys/`、`inf/` 和 `res/`，QoS 为 1。此次查到的三个 `get/` 发送位置分别用于设备版本、热泵主机状态和浴缸提醒。未在已核对的家用原生路径找到点火、通电或燃烧累计值的主动查询。集成对 `stg/` 的处理依据设备报文。
+- 家用设置页中，`CostFormNotDayActivity → CostModel.find` 读取 `GET V1/device/airConsumption`。`CostActivityV2` 读取 `POST V1/device/gasWaterConsumption`。它们提供分时段的用气或用水统计，不能据此确定某型号支持哪种 MQTT 计数器。
+- `commercial.entity.HeaterDeviceData` 有热水点火、热水燃烧时长和通电时长字段。该商用数据类不足以确认家用各型号的字段支持或计量单位。
+
+[PR #26 的 E88 脱敏实机样例](https://github.com/palafin02back/rinnai_integration/pull/26) · [引入默认关闭选项的提交](https://github.com/palafin02back/rinnai_integration/commit/586eaa3)

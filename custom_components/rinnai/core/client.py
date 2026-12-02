@@ -6,6 +6,7 @@ from collections.abc import Callable
 import hashlib
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -296,7 +297,15 @@ class RinnaiClient:
                 )
                 return False
 
-            self.device_states[device_id] = resp_json.get("data", {})
+            state = resp_json.get("data")
+            if not isinstance(state, dict):
+                return False
+            config = self._device_configs.get(device_id)
+            keys = config.features.get("energy_data_keys", []) if config else []
+            cached = self.device_states.get(device_id, {})
+            snapshot = {key: cached[key] for key in keys if key in cached}
+            snapshot.update(self._validated_state(state, keys))
+            self.device_states[device_id] = snapshot
             return True
 
         except (TimeoutError, aiohttp.ClientError) as err:
@@ -498,12 +507,11 @@ class RinnaiClient:
     @callback
     def _handle_state_update(self, device_id: str, state_data: dict[str, Any]) -> None:
         """Handle state updates from MQTT."""
-        if device_id not in self.device_states:
-            self.device_states[device_id] = {}
-
-        self.device_states[device_id].update(state_data)
-        
         config = self._device_configs.get(device_id)
+        energy_keys = config.features.get("energy_data_keys", []) if config else []
+        changes = self._validated_state(state_data, energy_keys)
+        if not changes:
+            return
         channels = getattr(config, "schedule_channels", {}) if config else {}
         if channels:
             for channel in channels.values():
@@ -511,20 +519,21 @@ class RinnaiClient:
                     continue
                 reservation_key = channel.get("mqtt_state_key", "byteStr")
                 if reservation_key in state_data:
-                    self.device_states[device_id]["byteStr"] = state_data[reservation_key]
+                    changes["byteStr"] = state_data[reservation_key]
                     break
         else:
             # Legacy single-channel configs expose their reservation as byteStr.
             for reservation_key in ("heatingReservationMode", "hotWaterReservationMode"):
                 if reservation_key in state_data:
-                    self.device_states[device_id]["byteStr"] = state_data[reservation_key]
+                    changes["byteStr"] = state_data[reservation_key]
                     break
 
-        # Notify callbacks
+        self.device_states.setdefault(device_id, {}).update(changes)
+        # An online event applies only to the sys/ frame that carried it.
         if device_id in self._state_callbacks:
             for callback_func in self._state_callbacks[device_id]:
                 try:
-                    callback_func(self.device_states[device_id])
+                    callback_func(changes)
                 except Exception as err:
                     _LOGGER.error("Error in state callback for device %s: %s", device_id, err)
 
@@ -607,7 +616,7 @@ class RinnaiClient:
                         ptn = payload.get("ptn")
                         if ptn == proto["online_pattern"]:
                             # Device online/offline notification
-                            is_online = payload.get("online") == "1"
+                            is_online = payload.get("online") in ("1", "01")
                             _LOGGER.debug(
                                 "Device %s online status: %s", device_id, is_online
                             )
@@ -641,18 +650,30 @@ class RinnaiClient:
 
     def _process_energy_data(self, parsed_data: dict[str, Any], device_id: str) -> dict[str, Any]:
         updates = {}
-        device_config = self._device_configs.get(device_id)
-        
-        energy_keys = []
-        if device_config:
-            energy_keys = device_config.features.get("energy_data_keys", [])
-            
-        for param in parsed_data.get("egy", []):
-            if isinstance(param, dict):
-                for key in energy_keys:
-                    if key in param:
-                        updates[key] = param[key]
+        config = self._device_configs.get(device_id)
+        energy_keys = config.features.get("energy_data_keys", []) if config else []
+        for item in parsed_data.get("egy", []):
+            if not isinstance(item, dict):
+                continue
+            for key, value in item.items():
+                if key in energy_keys and self._valid_energy_counter(value):
+                    updates[key] = value
         return updates
+
+    @classmethod
+    def _validated_state(cls, state: dict[str, Any], energy_keys: list[str]) -> dict[str, Any]:
+        """Drop malformed counters before they can replace the last reading."""
+        return {
+            key: value for key, value in state.items()
+            if key not in energy_keys or cls._valid_energy_counter(value)
+        }
+
+    @staticmethod
+    def _valid_energy_counter(value: Any) -> bool:
+        """Energy frames contain unsigned hex strings or decoded integers."""
+        if isinstance(value, str):
+            return re.fullmatch(r"[0-9a-fA-F]+", value) is not None
+        return type(value) is int and value >= 0
 
     async def send_command(self, device_id: str, command: dict[str, Any]) -> bool:
         """Send command to a device via MQTT."""
