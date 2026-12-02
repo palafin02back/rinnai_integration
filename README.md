@@ -89,6 +89,9 @@
 - **开关与选择**：电源、运行模式（位掩码解码）、按摩水模式、循环保温、循环模式、循环预约开关
 - **预约时段传感器**：直接解析设备上报的 24 小时循环预约位图（时段需在林内 App 中修改）
 - **传感器与能耗**：热水设定温度、燃烧状态、故障码、今日/昨日/本月/本年/累计燃气用量
+- **诊断实体**：童锁（`childLock`）、水流状态（龙头未关 `faucetNotCloseSign`）、热水供应中（`hotWaterUseableSign`）
+- **能耗统计**：累计点火次数（`hotWaterBurningTimes`）、累计通电时间（按天，`totalPowerSupplyTime` ÷24）、累计燃烧时间（小时，`totalHotWaterBurningTime`）
+- **实验性传感器**：当前燃气用量与上述累计统计为实验性实体，需在集成选项开启 `experimental_sensors` 后显示
 
 
 ### 热水器（E32）

@@ -4,7 +4,10 @@
     "features": {
         "heat_type": "E86_HOT_WATER",
         "energy_data_keys": [
-            "gasConsumption"
+            "gasConsumption",
+            "hotWaterBurningTimes",
+            "totalPowerSupplyTime",
+            "totalHotWaterBurningTime"
         ]
     },
     "supported_requests": [
@@ -15,6 +18,15 @@
         "hotWaterTempSetting": [
             "hex_to_int"
         ],
+        "childLock": [
+            "hex_to_int"
+        ],
+        "faucetNotCloseSign": [
+            "hex_to_int"
+        ],
+        "hotWaterUseableSign": [
+            "hex_to_int"
+        ],
         "gasConsumption": [
             "hex_to_int",
             {
@@ -23,6 +35,21 @@
                     10000
                 ]
             }
+        ],
+        "hotWaterBurningTimes": [
+            "hex_to_int"
+        ],
+        "totalPowerSupplyTime": [
+            "hex_to_int",
+            {
+                "func": "divide",
+                "args": [
+                    24
+                ]
+            }
+        ],
+        "totalHotWaterBurningTime": [
+            "hex_to_int"
         ]
     },
     "state_mapping": {
@@ -40,7 +67,13 @@
         "yesterday_gas_consumption": "yesterdayGasConsumption",
         "power": "operationMode",
         "cycle_reservation_time": "cycleReservationTimeSetting",
-        "cycle_mode": "cycleModeSetting"
+        "cycle_mode": "cycleModeSetting",
+        "child_lock": "childLock",
+        "faucet_not_close": "faucetNotCloseSign",
+        "hot_water_useable": "hotWaterUseableSign",
+        "hot_water_burning_times": "hotWaterBurningTimes",
+        "total_power_supply_time": "totalPowerSupplyTime",
+        "total_hot_water_burning_time": "totalHotWaterBurningTime"
     },
     "entities": {
         "water_heater": [
@@ -164,6 +197,36 @@
                 }
             },
             {
+                "key": "child_lock",
+                "name": "童锁",
+                "entity_category": "diagnostic",
+                "state_attribute": "child_lock",
+                "value_map": {
+                    "0": "关闭",
+                    "1": "开启"
+                }
+            },
+            {
+                "key": "faucet_not_close",
+                "name": "水流状态",
+                "entity_category": "diagnostic",
+                "state_attribute": "faucet_not_close",
+                "value_map": {
+                    "0": "关",
+                    "1": "开"
+                }
+            },
+            {
+                "key": "hot_water_useable",
+                "name": "热水供应中",
+                "entity_category": "diagnostic",
+                "state_attribute": "hot_water_useable",
+                "value_map": {
+                    "0": "否",
+                    "1": "是"
+                }
+            },
+            {
                 "key": "gas_usage",
                 "name": "当前燃气用量",
                 "device_class": "gas",
@@ -171,6 +234,35 @@
                 "unit_of_measurement": "m³",
                 "entity_category": "diagnostic",
                 "state_attribute": "gas_usage",
+                "experimental": true
+            },
+            {
+                "key": "hot_water_burning_times",
+                "name": "累计点火次数",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "次",
+                "entity_category": "diagnostic",
+                "state_attribute": "hot_water_burning_times",
+                "experimental": true
+            },
+            {
+                "key": "total_power_supply_time",
+                "name": "累计通电时间",
+                "device_class": "duration",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "d",
+                "entity_category": "diagnostic",
+                "state_attribute": "total_power_supply_time",
+                "experimental": true
+            },
+            {
+                "key": "total_hot_water_burning_time",
+                "name": "累计燃烧时间",
+                "device_class": "duration",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "h",
+                "entity_category": "diagnostic",
+                "state_attribute": "total_hot_water_burning_time",
                 "experimental": true
             },
             {
