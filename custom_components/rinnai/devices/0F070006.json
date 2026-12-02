@@ -3,6 +3,7 @@
     "name": "Rinnai Water Softener",
     "features": {
         "heat_type": "WATER_SOFTENER",
+        "mqtt_command_format": "device_view_model",
         "energy_data_keys": []
     },
     "supported_requests": [],

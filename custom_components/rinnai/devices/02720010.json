@@ -23,7 +23,7 @@
     },
     "processors": {
         "hotWaterTempSetting": [
-            "hex4_to_int"
+            "hex_fraction_to_float"
         ],
         "gasConsumption": [
             "hex_to_int",
