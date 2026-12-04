@@ -43,7 +43,7 @@
                 "key": "fault_code",
                 "name": "故障码",
                 "entity_category": "diagnostic",
-                "state_attribute": "fault_code"
+                "state_attribute": "error_code", "fallback_state_attribute": "fault_code", "fallback_when": [null, ""]
             }
         ],
         "switch": [

@@ -55,6 +55,7 @@
     }
   },
   "supported_requests": [
+    "auto_adjust_temperature",
     "get_schedule",
     "save_schedule",
     "air_consumption",
@@ -85,6 +86,11 @@
     ]
   },
   "state_mapping": {
+    "fault_code": "errorCode",
+    "auto_adjust": "autoAdjustTemperature",
+    "auto_top": "autoAdjustTemperatureTopValue",
+    "auto_bottom": "autoAdjustTemperatureBottomValue",
+    "hp_watching": "hpUnitWatching",
     "hot_water_temp": "hotWaterTempSetting",
     "heating_temp": "heatTempSetting",
     "operation_mode": "operationMode",
@@ -145,6 +151,7 @@
       }
     ],
     "sensor": [
+      {"key": "fault_code", "name": "故障码", "entity_category": "diagnostic", "state_attribute": "fault_code"},
       {
         "key": "hot_water_temp",
         "name": "生活热水设定温度",
@@ -182,7 +189,65 @@
         "state_class": "total_increasing",
         "unit_of_measurement": "m³",
         "entity_category": "diagnostic",
-        "state_attribute": "gas_usage"
+        "state_attribute": "gas_usage",
+        "experimental": true
+      },
+      {
+        "key": "supply_time",
+        "name": "实际使用时间",
+        "device_class": "duration",
+        "unit_of_measurement": "d",
+        "entity_category": "diagnostic",
+        "state_attribute": "supply_time",
+        "experimental": true
+      },
+      {
+        "key": "total_power_supply_time",
+        "name": "累计通电时间",
+        "device_class": "duration",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "d",
+        "entity_category": "diagnostic",
+        "state_attribute": "total_power_supply_time",
+        "experimental": true
+      },
+      {
+        "key": "total_heating_burning_time",
+        "name": "采暖累计燃烧时间",
+        "device_class": "duration",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "h",
+        "entity_category": "diagnostic",
+        "state_attribute": "total_heating_burning_time",
+        "experimental": true
+      },
+      {
+        "key": "total_hot_water_burning_time",
+        "name": "热水累计燃烧时间",
+        "device_class": "duration",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "h",
+        "entity_category": "diagnostic",
+        "state_attribute": "total_hot_water_burning_time",
+        "experimental": true
+      },
+      {
+        "key": "heating_burning_times",
+        "name": "采暖点火次数",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "次",
+        "entity_category": "diagnostic",
+        "state_attribute": "heating_burning_times",
+        "experimental": true
+      },
+      {
+        "key": "hot_water_burning_times",
+        "name": "热水点火次数",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "次",
+        "entity_category": "diagnostic",
+        "state_attribute": "hot_water_burning_times",
+        "experimental": true
       },
       {
         "key": "heating_reservation",
@@ -236,6 +301,16 @@
       }
     ],
     "switch": [
+      {
+        "key": "outdoor_mode", "name": "外出模式", "type": "g58_heating_mode",
+        "command_key": "operationMode", "command_on": "01", "command_off": "00",
+        "state_attribute": "operation_mode", "on_values": ["1", "01"]
+      },
+      {
+        "key": "auto_adjust", "name": "智能调温", "type": "g58_heating_mode",
+        "command_key": "autoAdjustTemperature", "command_on": "1", "command_off": "0",
+        "state_attribute": "auto_adjust", "on_values": ["1", "01"]
+      },
       {
         "key": "energy_mode",
         "name": "采暖节能",

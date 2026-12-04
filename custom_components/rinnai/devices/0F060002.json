@@ -196,7 +196,7 @@
       {
         "key": "summer_winter",
         "name": "冬夏切换（采暖）",
-        "type": "command_switch",
+        "type": "c66l_season",
         "command_key": "summerWinter",
         "command_on": "AA",
         "command_off": "55",

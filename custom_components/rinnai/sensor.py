@@ -148,10 +148,11 @@ class RinnaiGenericSensor(RinnaiEntity, SensorEntity, RestoreEntity):
             current_value = raw_value
             
         is_cumulative = self.entity_description.state_class == SensorStateClass.TOTAL_INCREASING
-        if (current_value is None or (is_cumulative and current_value == 0)) and self._restored_native_value is not None:
-             self._attr_native_value = self._restored_native_value
+        restore_zero = is_cumulative and not self.experimental and current_value == 0
+        if (current_value is None or restore_zero) and self._restored_native_value is not None:
+            self._attr_native_value = self._restored_native_value
         else:
-             self._attr_native_value = current_value
+            self._attr_native_value = current_value
 
     def _state_value_with_fallback(self) -> Any:
         """Return the configured state value, applying fallback when needed."""
