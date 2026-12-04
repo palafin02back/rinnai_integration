@@ -328,6 +328,19 @@
         ],
         "switch": [
             {
+                "key": "child_lock_control",
+                "name": "童锁",
+                "type": "child_lock",
+                "command_key": "childLock",
+                "command_on": "01",
+                "command_off": "00",
+                "state_attribute": "childLock",
+                "on_values": [
+                    "1",
+                    "01"
+                ]
+            },
+            {
                 "key": "power",
                 "name": "电源",
                 "type": "command_switch",
@@ -443,6 +456,15 @@
                         "2"
                     ]
                 }
+            }
+        ],
+        "text": [
+            {
+                "key": "cycle_schedule_editor",
+                "name": "循环预约时段设置",
+                "command_type": "mqtt_schedule_bitmap",
+                "command_key": "cycleReservationTimeSetting",
+                "state_attribute": "cycle_reservation_time"
             }
         ]
     }

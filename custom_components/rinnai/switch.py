@@ -41,8 +41,14 @@ async def async_setup_entry(
                     entities.append(RinnaiHeatingReservationSwitch(coordinator, device_id, config))
                 elif switch_type == "c66l_heating_reservation":
                     entities.append(RinnaiC66LHeatingReservationSwitch(coordinator, device_id, config))
+                elif switch_type == "g58_heating_mode":
+                    entities.append(RinnaiG58HeatingModeSwitch(coordinator, device_id, config))
+                elif switch_type == "c66l_season":
+                    entities.append(RinnaiC66LSeasonSwitch(coordinator, device_id, config))
                 elif switch_type == "c66l_heating_mode":
                     entities.append(RinnaiC66LModeSwitch(coordinator, device_id, config, device.schedule_lock))
+                elif switch_type == "child_lock":
+                    entities.append(RinnaiChildLockSwitch(coordinator, device_id, config))
                 elif switch_type == "command_switch":
                     entities.append(RinnaiCommandSwitch(coordinator, device_id, config))
 
@@ -258,7 +264,84 @@ class RinnaiCommandSwitch(RinnaiEntity, SwitchEntity):
         )
 
 
-class RinnaiC66LModeSwitch(RinnaiCommandSwitch):
+class RinnaiG58HeatingModeSwitch(RinnaiCommandSwitch):
+    """Reconcile outdoor mode (MQTT) with weather compensation (HTTP)."""
+
+    @property
+    def available(self) -> bool:
+        status = str(self.get_state_value("operation_status"))
+        fault = self.get_state_value("fault_code")
+        if not super().available or status not in {"2", "02", "3", "03"}:
+            return False
+        if self._command_key == "operationMode":
+            return fault is None or str(fault).strip("0") == ""
+        return self.get_state_value("hp_watching") not in ("01", "1", 1)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set_mode(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set_mode(False)
+
+    async def _set_mode(self, enabled: bool) -> None:
+        async with self._device.schedule_lock:
+            if not self.available:
+                raise HomeAssistantError("G58 heating mode is unavailable")
+            outdoor = self._command_key == "operationMode"
+            adjust_active = self.get_state_value("auto_adjust") in ("1", "01", 1)
+            needs_http = not outdoor or (enabled and adjust_active)
+            top = self.get_state_value("auto_top")
+            bottom = self.get_state_value("auto_bottom")
+            if needs_http and (top in (None, "") or bottom in (None, "")):
+                raise HomeAssistantError("Missing G58 automatic temperature bounds")
+
+            if outdoor or (enabled and self.get_state_value("operation_mode") in ("01", "1", 1)):
+                payload = {}
+                if outdoor and enabled:
+                    if self.get_state_value("rapid_heating") in ("01", "1", 1):
+                        payload["rapidHeatingSetting"] = "00"
+                    if self.get_state_value("heating_reservation_setting") == "31":
+                        payload["heatingReservationSetting"] = "30"
+                payload["operationMode"] = "01" if outdoor and enabled else "00"
+                if not await self.coordinator.async_send_command(self._device_id, payload):
+                    raise HomeAssistantError("Could not update G58 outdoor mode")
+
+            if needs_http:
+                if not await self.coordinator.client.perform_request(
+                    self._device_id, "auto_adjust_temperature", success_only=True,
+                    enabled="1" if enabled and not outdoor else "0", top=top, bottom=bottom,
+                ):
+                    raise HomeAssistantError("Could not update G58 automatic heating")
+                await self.coordinator.async_refresh_device_state(self._device_id)
+
+
+class RinnaiC66LScheduleAwareSwitch(RinnaiCommandSwitch):
+    async def _disable_active_schedule(self) -> None:
+        schedule = self.get_state_value("heating_reservation_mode")
+        if not isinstance(schedule, str) or not schedule.startswith("01"):
+            return
+        if get_hex_byte(schedule, 0) is None:
+            raise HomeAssistantError("Invalid C66L heating reservation data")
+        if not await self.coordinator.client.save_schedule_hour(
+            self._device_id, "00" + schedule[2:], schedule_channel="heating"
+        ):
+            raise HomeAssistantError("Could not disable the C66L heating reservation")
+        await self.coordinator.async_refresh_schedule(self._device_id, schedule_channel="heating")
+
+class RinnaiC66LSeasonSwitch(RinnaiC66LScheduleAwareSwitch):
+    """The app cancels an active heating schedule before entering summer mode."""
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        async with self._device.schedule_lock:
+            await self._disable_active_schedule()
+            await super().async_turn_off(**kwargs)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        async with self._device.schedule_lock:
+            await super().async_turn_on(**kwargs)
+
+
+class RinnaiC66LModeSwitch(RinnaiC66LScheduleAwareSwitch):
     """C66L heating modes share a command lock and can switch peers off in one ENL."""
 
     # Only clear the peers explicitly cleared by C66LControlActivity.
@@ -317,18 +400,6 @@ class RinnaiC66LModeSwitch(RinnaiCommandSwitch):
                 if not result:
                     _LOGGER.warning("C66L mode command sent but cloud preference update failed")
 
-    async def _disable_active_schedule(self) -> None:
-        schedule = self.get_state_value("heating_reservation_mode")
-        if not isinstance(schedule, str) or not schedule.startswith("01"):
-            return
-        if get_hex_byte(schedule, 0) is None:
-            raise HomeAssistantError("Invalid C66L heating reservation data")
-        if not await self.coordinator.client.save_schedule_hour(
-            self._device_id, "00" + schedule[2:], schedule_channel="heating"
-        ):
-            raise HomeAssistantError("Could not disable the C66L heating reservation")
-        await self.coordinator.async_refresh_schedule(self._device_id, schedule_channel="heating")
-
     def _flow_preferences(self, enable: bool) -> dict[str, str]:
         """The app stores outdoor and eco selections under separate HTTP keys."""
         if self._command_key == "rapidHeating":
@@ -337,3 +408,23 @@ class RinnaiC66LModeSwitch(RinnaiCommandSwitch):
         if self._command_key == "ecoMode":
             selected, other = other, selected
         return {selected: "AA", other: "55"} if enable else {selected: "55"}
+
+class RinnaiChildLockSwitch(RinnaiCommandSwitch):
+    """The app permits changing child lock only with device control priority."""
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._has_priority()
+
+    def _has_priority(self) -> bool:
+        return str(self.get_state_value("priority")) in {"1", "01"}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not self._has_priority():
+            raise HomeAssistantError("Device control priority is required")
+        await super().async_turn_on(**kwargs)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        if not self._has_priority():
+            raise HomeAssistantError("Device control priority is required")
+        await super().async_turn_off(**kwargs)

@@ -304,7 +304,7 @@ class RinnaiClient:
             keys = config.features.get("energy_data_keys", []) if config else []
             cached = self.device_states.get(device_id, {})
             snapshot = {key: cached[key] for key in keys if key in cached}
-            snapshot.update(self._validated_state(state, keys))
+            snapshot.update(self._validated_state(self._canonical_state(state, config), keys))
             self.device_states[device_id] = snapshot
             return True
 
@@ -509,7 +509,7 @@ class RinnaiClient:
         """Handle state updates from MQTT."""
         config = self._device_configs.get(device_id)
         energy_keys = config.features.get("energy_data_keys", []) if config else []
-        changes = self._validated_state(state_data, energy_keys)
+        changes = self._validated_state(self._canonical_state(state_data, config), energy_keys)
         if not changes:
             return
         channels = getattr(config, "schedule_channels", {}) if config else {}
@@ -659,6 +659,16 @@ class RinnaiClient:
                 if key in energy_keys and self._valid_energy_counter(value):
                     updates[key] = value
         return updates
+
+    @staticmethod
+    def _canonical_state(state, config) -> dict[str, Any]:
+        """Resolve alternate wire field names on each individual report."""
+        normalized = dict(state)
+        aliases = config.features.get("state_aliases", {}) if config else {}
+        for source, target in aliases.items():
+            if source in state and target not in state:
+                normalized[target] = state[source]
+        return normalized
 
     @classmethod
     def _validated_state(cls, state: dict[str, Any], energy_keys: list[str]) -> dict[str, Any]:

@@ -232,3 +232,46 @@ def test_g58_issue4_temperature_report(model_modules):
     device.update_state({"hotWaterTempSetting": "3700", "heatTempSetting": "3C00"})
     assert device.state.raw_data["hotWaterTempSetting"] == 55
     assert device.state.raw_data["heatTempSetting"] == 60
+
+
+@pytest.mark.parametrize("model", ["02720E66", "02720E76"])
+@pytest.mark.parametrize("raw", ["28", "2800", 40])
+def test_relative_water_heater_temperature_reports(model_modules, model, raw):
+    device = model_modules.RinnaiDevice("heater")
+    device.update_from_api_data({"deviceType": model})
+    device.update_state({"hotWaterTempSetting": raw})
+    assert device.state.raw_data["hotWaterTempSetting"] == 40
+
+
+@pytest.mark.parametrize("model", ["0272000D", "02720010", "0272001C", "02720022"])
+def test_absolute_water_heater_fractional_report(model_modules, model):
+    device = model_modules.RinnaiDevice("heater")
+    device.update_from_api_data({"deviceType": model})
+    device.update_state({"hotWaterTempSetting": "2805"})
+    assert device.state.raw_data["hotWaterTempSetting"] == 40.5
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("00F5", 24.5), ("FFF6", -1.0), ("0000", 0.0), ("broken", None),
+])
+def test_heat_pump_return_temperature_report(model_modules, raw, expected):
+    device = model_modules.RinnaiDevice("pump")
+    device.update_from_api_data({"deviceType": "0F090011A"})
+    device.update_state({"returnWaterTemp": raw})
+    assert device.state.raw_data["returnWaterTemp"] == expected
+
+
+@pytest.mark.parametrize("alias, parent", [
+    ("0F060014", "0F060002"), ("0F06000F", "0F060001"), ("0F06001B", "0F06000C"),
+    ("0F090015", "0F090004"), ("0F060023", "0F060016"), ("0F060021", "0F060016"),
+    ("0272000a", "02720E66"), ("02720013", "0272000D"), ("02720012", "0272000D"),
+    ("02720027", "0272000D"), ("0272001A", "0272000D"), ("0272001D", "02720010"),
+    ("02720024", "0272001C"),
+])
+def test_alias_preserves_wire_identity(model_modules, alias, parent):
+    device = model_modules.RinnaiDevice(device_id="variant")
+    device.update_from_api_data({"deviceType": alias})
+    assert device.device_type == alias
+    assert device.config is not None
+    assert device.config.processors == model_modules.config_manager.get_config(parent).processors
+    assert device.config.entities is not model_modules.config_manager.get_config(parent).entities

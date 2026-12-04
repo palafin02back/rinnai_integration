@@ -3,12 +3,57 @@
     "name": "Rinnai Water Softener",
     "features": {
         "heat_type": "WATER_SOFTENER",
-        "energy_data_keys": []
+        "mqtt_command_format": "device_view_model",
+        "energy_data_keys": [],
+        "state_aliases": {
+            "workMode": "operationMode",
+            "turnOnHour": "regenStartTime",
+            "firstFilterRemainingLife": "saltAlarm",
+            "burningState": "waterVelocity",
+            "secondFilterRatedFlow": "waterVolPeriodic",
+            "secondFilterTotalFlow": "customVolPeriodic",
+            "secondFilterRatedDay": "waterDayPeriodic",
+            "secondFilterTotalDay": "regenSIntervalSet"
+        }
     },
     "supported_requests": [],
-    "processors": {},
+    "processors": {
+        "waterVelocity": [
+            "hex_to_int",
+            {
+                "func": "divide",
+                "args": [
+                    6
+                ]
+            }
+        ],
+        "waterVolPeriodic": [
+            "hex_to_int",
+            {
+                "func": "multiply",
+                "args": [
+                    10
+                ]
+            }
+        ],
+        "customVolPeriodic": [
+            "hex_to_int",
+            {
+                "func": "multiply",
+                "args": [
+                    10
+                ]
+            }
+        ],
+        "waterDayPeriodic": [
+            "hex_to_int"
+        ],
+        "regenSIntervalSet": [
+            "hex_to_int"
+        ]
+    },
     "state_mapping": {
-        "work_mode": "workMode",
+        "work_mode": "operationMode",
         "salt_level": "saltLevel",
         "water_hardness": "waterHardness",
         "regen_count": "regenCount",
@@ -16,7 +61,11 @@
         "water_velocity": "waterVelocity",
         "regen_start_time": "regenStartTime",
         "fault_code": "faultCode",
-        "error_code": "errorCode"
+        "error_code": "errorCode",
+        "cycle_water": "waterVolPeriodic",
+        "cycle_water_target": "customVolPeriodic",
+        "cycle_days": "waterDayPeriodic",
+        "regen_interval": "regenSIntervalSet"
     },
     "entities": {
         "sensor": [
@@ -29,7 +78,11 @@
                     "0": "Working",
                     "1": "Regenerating",
                     "2": "Error",
-                    "3": "Off"
+                    "3": "Off",
+                    "00": "Working",
+                    "01": "Regenerating",
+                    "02": "Error",
+                    "03": "Off"
                 }
             },
             {
@@ -58,20 +111,51 @@
                 "state_attribute": "salt_alarm",
                 "value_map": {
                     "0": "Normal",
-                    "1": "Low Salt"
+                    "1": "Low Salt",
+                    "00": "Normal",
+                    "01": "Low Salt"
                 }
             },
             {
                 "key": "water_velocity",
                 "name": "出水流量",
                 "entity_category": "diagnostic",
-                "state_attribute": "water_velocity"
+                "state_attribute": "water_velocity",
+                "unit_of_measurement": "L/min"
             },
             {
                 "key": "fault_code",
                 "name": "故障码",
                 "entity_category": "diagnostic",
-                "state_attribute": "fault_code"
+                "state_attribute": "error_code", "fallback_state_attribute": "fault_code", "fallback_when": [null, ""]
+            },
+            {
+                "key": "cycle_water",
+                "name": "本周期已用水量",
+                "state_attribute": "cycle_water",
+                "unit_of_measurement": "L",
+                "entity_category": "diagnostic"
+            },
+            {
+                "key": "cycle_water_target",
+                "name": "周期设定水量",
+                "state_attribute": "cycle_water_target",
+                "unit_of_measurement": "L",
+                "entity_category": "diagnostic"
+            },
+            {
+                "key": "cycle_days",
+                "name": "本周期已用天数",
+                "state_attribute": "cycle_days",
+                "unit_of_measurement": "d",
+                "entity_category": "diagnostic"
+            },
+            {
+                "key": "regen_interval",
+                "name": "再生间隔",
+                "state_attribute": "regen_interval",
+                "unit_of_measurement": "d",
+                "entity_category": "diagnostic"
             }
         ],
         "text": [

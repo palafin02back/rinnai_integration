@@ -65,6 +65,7 @@
         }
     },
     "supported_requests": [
+        "air_consumption",
         "get_schedule",
         "save_schedule"
     ],
@@ -115,6 +116,11 @@
         "burningStateCH": []
     },
     "state_mapping": {
+        "yesterday_gas_consumption": "yesterdayGasConsumption",
+        "today_gas_consumption": "todayGasConsumption",
+        "yearly_gas_consumption": "yearlyGasConsumption",
+        "monthly_gas_consumption": "monthlyGasConsumption",
+        "fault_code": "errorCode",
         "hot_water_temp": "hotWaterTempSetting",
         "heating_temp": "heatingTempSetting",
         "operation_mode": "operationMode",
@@ -306,6 +312,48 @@
             }
         ],
         "sensor": [
+            {
+                "key": "fault_code",
+                "name": "故障码",
+                "entity_category": "diagnostic",
+                "state_attribute": "fault_code"
+            },
+            {
+                "key": "monthly_gas_consumption",
+                "name": "本月燃气用量",
+                "device_class": "gas",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "monthly_gas_consumption"
+            },
+            {
+                "key": "yearly_gas_consumption",
+                "name": "本年燃气用量",
+                "device_class": "gas",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "yearly_gas_consumption"
+            },
+            {
+                "key": "today_gas_consumption",
+                "name": "今日燃气用量",
+                "device_class": "gas",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "today_gas_consumption"
+            },
+            {
+                "key": "yesterday_gas_consumption",
+                "name": "昨日燃气用量",
+                "device_class": "gas",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "yesterday_gas_consumption"
+            },
             {
                 "key": "hot_water_temp",
                 "name": "生活热水设定温度",

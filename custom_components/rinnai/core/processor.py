@@ -47,6 +47,28 @@ def hex4_to_int(value: Any, *args) -> int:
 
 
 @processor
+def hex_byte_or_padded_temperature(value: Any, *args) -> int:
+    """Read a legacy E-series setpoint from a byte or a padded report."""
+    if isinstance(value, str) and len(value) <= 2:
+        return hex_to_int(value)
+    return hex4_to_int(value)
+
+
+@processor
+def signed_tenths_temperature(value: Any, *args) -> float | None:
+    """Decode a heat-pump return temperature in signed 16-bit tenths."""
+    if isinstance(value, str):
+        if not 1 <= len(value) <= 4 or any(c not in "0123456789abcdefABCDEF" for c in value):
+            return None
+        value = int(value, 16)
+    if type(value) is not int or not -32768 <= value <= 65535:
+        return None
+    if value >= 32768:
+        value -= 65536
+    return value / 10
+
+
+@processor
 def hex_fraction_to_float(value: Any, *args) -> float:
     """Decode a two-byte temperature whose second byte stores tenths."""
     if isinstance(value, (int, float)):

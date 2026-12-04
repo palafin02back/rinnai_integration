@@ -2,6 +2,7 @@
     "_comment": "RUS-**E65G系列 热水器",
     "name": "Rinnai Hot Water Heater E65",
     "features": {
+        "gas_water_period_totals": true,
         "heat_type": "E51_HOT_WATER",
         "energy_data_keys": [
             "gasConsumption"
@@ -19,11 +20,12 @@
         "mode_byte_index": 1,
         "data_start_byte_index": 2,
         "bytes_per_mode": 3,
-        "mode_count": 5
+        "mode_count": 5,
+        "preserve_status_on_select": true
     },
     "processors": {
         "hotWaterTempSetting": [
-            "hex4_to_int"
+            "hex_fraction_to_float"
         ],
         "gasConsumption": [
             "hex_to_int",
@@ -65,6 +67,33 @@
             }
         ],
         "sensor": [
+            {
+                "key": "today_water_consumption",
+                "name": "今日用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "todayWaterConsumption"
+            },
+            {
+                "key": "monthly_water_consumption",
+                "name": "本月用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "monthlyWaterConsumption"
+            },
+            {
+                "key": "yearly_water_consumption",
+                "name": "本年用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "yearlyWaterConsumption"
+            },
             {
                 "key": "hot_water_temp",
                 "name": "热水设定温度",
@@ -181,8 +210,8 @@
                 "state_attribute": "operation_mode",
                 "options_map": {
                     "正常": "00",
-                    "冬季节能": "01",
-                    "自动": "02",
+                    "厨房": "01",
+                    "淋浴": "02",
                     "浓薄水": "03"
                 }
             },

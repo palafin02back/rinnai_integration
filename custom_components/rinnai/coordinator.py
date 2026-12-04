@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 from datetime import timedelta
 import logging
+import math
 import time
 from typing import Any
 
@@ -309,23 +310,38 @@ class RinnaiCoordinator(DataUpdateCoordinator):
             if values:
                 await self._inject_daily_statistics(device_id, values)
 
-        # Monthly: air_consumption type=2, last element = current month
-        monthly = await self.client.perform_request(device_id, "air_consumption", type="2")
-        if isinstance(monthly, dict):
-            values = monthly.get("airConsumption", [])
-            if values:
-                try:
-                    updates["monthlyGasConsumption"] = float(values[-1])
-                except (ValueError, TypeError):
-                    pass
+        if device.config.features.get("gas_water_period_totals"):
+            today = dt_util.now().date()
+            periods = (
+                ("today", "1", today.isoformat()),
+                ("monthly", "2", today.strftime("%Y-%m")),
+                ("yearly", "3", str(today.year)),
+            )
+            for prefix, date_type, date in periods:
+                for resource, search_type in (("Gas", "1"), ("Water", "2")):
+                    response = await self.client.perform_request(
+                        device_id, "gas_water_consumption",
+                        date=date, date_type=date_type, search_type=search_type,
+                    )
+                    total = response.get("total") if isinstance(response, dict) else None
+                    if isinstance(total, bool):
+                        continue
+                    try:
+                        value = float(total)
+                    except (ValueError, TypeError, OverflowError):
+                        continue
+                    if math.isfinite(value) and value >= 0:
+                        updates[f"{prefix}{resource}Consumption"] = value
 
-        # Yearly: air_consumption type=3, last element = current year
-        yearly = await self.client.perform_request(device_id, "air_consumption", type="3")
-        if isinstance(yearly, dict):
-            values = yearly.get("airConsumption", [])
-            if values:
+        # Keep the legacy period totals for older profiles and cloud versions.
+        for prefix, period_type in (("monthly", "2"), ("yearly", "3")):
+            key = f"{prefix}GasConsumption"
+            if key in updates:
+                continue
+            result = await self.client.perform_request(device_id, "air_consumption", type=period_type)
+            if isinstance(result, dict) and (values := result.get("airConsumption")):
                 try:
-                    updates["yearlyGasConsumption"] = float(values[-1])
+                    updates[key] = float(values[-1])
                 except (ValueError, TypeError):
                     pass
 

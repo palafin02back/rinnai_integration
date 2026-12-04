@@ -55,6 +55,7 @@
     }
   },
   "supported_requests": [
+    "auto_adjust_temperature",
     "get_schedule",
     "save_schedule",
     "air_consumption",
@@ -85,6 +86,11 @@
     ]
   },
   "state_mapping": {
+    "fault_code": "errorCode",
+    "auto_adjust": "autoAdjustTemperature",
+    "auto_top": "autoAdjustTemperatureTopValue",
+    "auto_bottom": "autoAdjustTemperatureBottomValue",
+    "hp_watching": "hpUnitWatching",
     "hot_water_temp": "hotWaterTempSetting",
     "heating_temp": "heatTempSetting",
     "operation_mode": "operationMode",
@@ -145,6 +151,7 @@
       }
     ],
     "sensor": [
+      {"key": "fault_code", "name": "故障码", "entity_category": "diagnostic", "state_attribute": "fault_code"},
       {
         "key": "hot_water_temp",
         "name": "生活热水设定温度",
@@ -294,6 +301,16 @@
       }
     ],
     "switch": [
+      {
+        "key": "outdoor_mode", "name": "外出模式", "type": "g58_heating_mode",
+        "command_key": "operationMode", "command_on": "01", "command_off": "00",
+        "state_attribute": "operation_mode", "on_values": ["1", "01"]
+      },
+      {
+        "key": "auto_adjust", "name": "智能调温", "type": "g58_heating_mode",
+        "command_key": "autoAdjustTemperature", "command_on": "1", "command_off": "0",
+        "state_attribute": "auto_adjust", "on_values": ["1", "01"]
+      },
       {
         "key": "energy_mode",
         "name": "采暖节能",

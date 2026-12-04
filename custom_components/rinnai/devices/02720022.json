@@ -2,6 +2,7 @@
     "_comment": "RUS-**E89G-GH系列 热水器（旗舰型）",
     "name": "Rinnai Hot Water Heater E89",
     "features": {
+        "gas_water_period_totals": true,
         "heat_type": "E51_HOT_WATER",
         "energy_data_keys": [
             "gasConsumption"
@@ -19,11 +20,12 @@
         "mode_byte_index": 1,
         "data_start_byte_index": 2,
         "bytes_per_mode": 3,
-        "mode_count": 5
+        "mode_count": 5,
+        "preserve_status_on_select": true
     },
     "processors": {
         "hotWaterTempSetting": [
-            "hex4_to_int"
+            "hex_fraction_to_float"
         ],
         "gasConsumption": [
             "hex_to_int",
@@ -66,6 +68,33 @@
             }
         ],
         "sensor": [
+            {
+                "key": "today_water_consumption",
+                "name": "今日用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "todayWaterConsumption"
+            },
+            {
+                "key": "monthly_water_consumption",
+                "name": "本月用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "monthlyWaterConsumption"
+            },
+            {
+                "key": "yearly_water_consumption",
+                "name": "本年用水量",
+                "device_class": "water",
+                "state_class": "total",
+                "unit_of_measurement": "m³",
+                "entity_category": "diagnostic",
+                "state_attribute": "yearlyWaterConsumption"
+            },
             {
                 "key": "hot_water_temp",
                 "name": "热水设定温度",
@@ -182,8 +211,8 @@
                 "state_attribute": "operation_mode",
                 "options_map": {
                     "正常": "00",
-                    "冬季节能": "01",
-                    "自动": "02",
+                    "厨房": "01",
+                    "淋浴": "02",
                     "浓薄水": "03"
                 }
             },
@@ -198,7 +227,8 @@
                     "Mode 5"
                 ],
                 "command_type": "schedule_mode",
-                "state_attribute": "byte_str"
+                "state_attribute": "byte_str",
+                "schedule_channel": "hot_water"
             }
         ],
         "text": [
@@ -207,15 +237,27 @@
                 "name": "自定义1 设置",
                 "mode_index": 4,
                 "command_type": "schedule_data",
-                "state_attribute": "byte_str"
+                "state_attribute": "byte_str",
+                "schedule_channel": "hot_water"
             },
             {
                 "key": "schedule_mode_5",
                 "name": "自定义2 设置",
                 "mode_index": 5,
                 "command_type": "schedule_data",
-                "state_attribute": "byte_str"
+                "state_attribute": "byte_str",
+                "schedule_channel": "hot_water"
             }
         ]
+    },
+    "schedule_channels": {
+        "hot_water": {
+            "get_type": "0",
+            "save_type": "1",
+            "state_key": "byteStr",
+            "response_key": "hotWaterReservationMode",
+            "mqtt_state_key": "hotWaterReservationMode",
+            "active_bitmap_key": "hotWaterReservationTime"
+        }
     }
 }

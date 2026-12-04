@@ -89,6 +89,7 @@
         ]
     },
     "state_mapping": {
+        "fault_code": "faultCode",
         "hot_water_temp": "hotWaterTempSetting",
         "heating_temp_nm": "heatingTempSettingNM",
         "heating_temp_hes": "heatingTempSettingHES",
@@ -109,6 +110,15 @@
         "yesterday_gas_consumption": "yesterdayGasConsumption"
     },
     "entities": {
+        "button": [
+            {
+                "key": "power_toggle",
+                "name": "切换整机电源",
+                "type": "command_button",
+                "command_key": "power",
+                "command_value": "31"
+            }
+        ],
         "water_heater": [
             {
                 "name": "热水器",
@@ -368,6 +378,12 @@
             }
         ],
         "sensor": [
+            {
+                "key": "fault_code",
+                "name": "故障码",
+                "entity_category": "diagnostic",
+                "state_attribute": "fault_code"
+            },
             {
                 "key": "hot_water_temp",
                 "name": "生活热水设定温度",

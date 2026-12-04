@@ -23,7 +23,7 @@
     },
     "processors": {
         "hotWaterTempSetting": [
-            "hex4_to_int"
+            "hex_byte_or_padded_temperature"
         ],
         "gasConsumption": [
             "hex_to_int",
@@ -150,6 +150,19 @@
         ],
         "switch": [
             {
+              "key": "child_lock_control",
+              "name": "童锁",
+              "type": "child_lock",
+              "command_key": "childLock",
+              "command_on": "01",
+              "command_off": "00",
+              "state_attribute": "childLock",
+              "on_values": [
+                "1",
+                "01"
+              ]
+            },
+            {
                 "key": "cycle_insulation",
                 "name": "循环保温",
                 "type": "command_switch",
@@ -177,19 +190,25 @@
                     "普通": "E0",
                     "厨房": "C1",
                     "淋浴": "90",
-                    "低温": "84"
+                    "低温": "82",
+                    "按摩水": "88",
+                    "浴缸": "84"
                 },
                 "value_aliases": {
                     "普通": ["A0", "E0", "80"],
                     "厨房": ["81", "C0", "C1"],
                     "淋浴": ["90", "D0"],
-                    "低温": ["04", "44", "84", "C4"]
+                    "低温": ["02", "42", "82", "C2"],
+                    "按摩水": ["08", "48", "88", "C8"],
+                    "浴缸": ["04", "44", "84", "C4"]
                 },
                 "option_commands": {
                     "普通": {"regularMode": "01"},
                     "厨房": {"kitchenMode": "01"},
                     "淋浴": {"showerMode": "01"},
-                    "低温": {"lowTempMode": "01"}
+                    "低温": {"lowTempMode": "01"},
+                    "按摩水": {"massageMode": "01"},
+                    "浴缸": {"bathtubMode": "01"}
                 }
             },
             {
