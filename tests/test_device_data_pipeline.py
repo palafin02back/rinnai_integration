@@ -275,3 +275,22 @@ def test_alias_preserves_wire_identity(model_modules, alias, parent):
     assert device.config is not None
     assert device.config.processors == model_modules.config_manager.get_config(parent).processors
     assert device.config.entities is not model_modules.config_manager.get_config(parent).entities
+
+
+@pytest.mark.parametrize("model", [
+    "0272000D", "02720010", "0272001C", "02720022", "02720013",
+    "02720012", "02720027", "0272001A", "0272001D", "02720024",
+])
+def test_v2_water_heater_uses_app_envelope(model_modules, model):
+    config = model_modules.config_manager.get_config(model)
+    assert config.features["mqtt_command_format"] == "device_view_model"
+
+
+def test_alias_options_do_not_leak_between_profiles(model_modules):
+    manager = model_modules.config_manager
+    def options(model):
+        return next(item for item in manager.get_config(model).entities["select"]
+                    if item["key"] == "operation_mode")["options_map"]
+    assert any("按摩" in label for label in options("02720E66"))
+    assert all("按摩" not in label for label in options("0272000a"))
+    assert all(item["key"] != "massage_mode" for item in manager.get_config("02720024").entities["switch"])

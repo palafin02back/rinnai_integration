@@ -139,11 +139,7 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
         if not new_hex:
             return
             
-        if await self.coordinator.client.save_schedule_hour(
-            self._device_id,
-            new_hex,
-            schedule_channel=self.schedule_channel,
-        ):
+        if await self.save_selected_schedule(new_hex, self._mode_index):
             await self.coordinator.async_refresh_schedule(
                 self._device_id, schedule_channel=self.schedule_channel
             )

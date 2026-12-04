@@ -2,6 +2,7 @@
     "_comment": "RUS-R**E51系列 热水器",
     "name": "Rinnai Hot Water Heater E51",
     "features": {
+        "mqtt_command_format": "device_view_model",
         "heat_type": "E51_HOT_WATER",
         "energy_data_keys": [
             "gasConsumption"

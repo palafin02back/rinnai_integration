@@ -2,6 +2,7 @@
     "_comment": "RUS-**E65G系列 热水器",
     "name": "Rinnai Hot Water Heater E65",
     "features": {
+        "mqtt_command_format": "device_view_model",
         "gas_water_period_totals": true,
         "heat_type": "E51_HOT_WATER",
         "energy_data_keys": [

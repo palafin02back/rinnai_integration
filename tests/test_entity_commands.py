@@ -1544,3 +1544,33 @@ def test_heat_pump_return_sensor_fallback(entity_modules, state, expected):
     entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
     entity._update_attributes()
     assert entity._attr_native_value == expected
+
+
+@pytest.mark.parametrize("model", ["0272001C", "02720022"])
+async def test_edit_water_schedule_updates_active_bitmap(entity_modules, model):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    coordinator = StubCoordinator(
+        {"byteStr": "0001" + "00" * 15},
+        profile["state_mapping"],
+        schedule_config=profile["schedule_config"],
+        schedule_channels=profile["schedule_channels"],
+    )
+    config = next(s for s in profile["entities"]["text"] if s["mode_index"] == 4)
+    editor = entity_modules.text.RinnaiGenericText(coordinator, "dev1", config)
+    await editor.async_set_value("0,9,23")
+    saved = coordinator.client.save_schedule_hour.await_args.args[1]
+    assert saved == "0004" + "000000" * 3 + "804001" + "000000"
+    assert coordinator.commands == [{"hotWaterReservationTime": "804001"}]
+
+
+@pytest.mark.parametrize("model", ["02720E86", "0272000E"])
+async def test_bitmap_editor_requires_unlocked_device(entity_modules, model):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    coordinator = StubCoordinator({"childLock": 1}, profile["state_mapping"])
+    editor = entity_modules.text.RinnaiGenericText(coordinator, "dev1", profile["entities"]["text"][0])
+    with pytest.raises(ValueError):
+        await editor.async_set_value("0,9,23")
+    assert coordinator.commands == []
+    coordinator.state.raw_data["childLock"] = 0
+    await editor.async_set_value("0,9,23")
+    assert coordinator.commands == [{"cycleReservationTimeSetting": "01 02 80 "}]

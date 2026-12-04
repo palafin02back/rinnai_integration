@@ -2,6 +2,7 @@
     "_comment": "RUS-**E75G-CY系列 热水器（高端型）",
     "name": "Rinnai Hot Water Heater E75",
     "features": {
+        "mqtt_command_format": "device_view_model",
         "gas_water_period_totals": true,
         "heat_type": "1",
         "energy_data_keys": [
@@ -21,7 +22,8 @@
         "data_start_byte_index": 2,
         "bytes_per_mode": 3,
         "mode_count": 5,
-        "preserve_status_on_select": true
+        "preserve_status_on_select": true,
+        "msb_first": true
     },
     "processors": {
         "hotWaterTempSetting": [

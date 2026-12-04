@@ -129,11 +129,7 @@ class RinnaiGenericSelect(RinnaiEntity, SelectEntity):
                 if updated_hex:
                     new_hex = updated_hex
 
-        if await self.coordinator.client.save_schedule_hour(
-            self._device_id,
-            new_hex,
-            schedule_channel=self.schedule_channel,
-        ):
+        if await self.save_selected_schedule(new_hex, mode_index):
             await self.coordinator.async_refresh_schedule(
                 self._device_id, schedule_channel=self.schedule_channel
             )

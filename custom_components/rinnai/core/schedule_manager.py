@@ -14,6 +14,7 @@ class RinnaiScheduleManager:
 
     def __init__(self, config: dict[str, Any]) -> None:
         """Initialize the schedule manager."""
+        self.msb_first = config.get("msb_first", False)
         self.total_length = config.get("total_length", 34)
         self.status_byte_index = config.get("status_byte_index", 0)
         self.mode_byte_index = config.get("mode_byte_index", 1)
@@ -22,6 +23,11 @@ class RinnaiScheduleManager:
         self.fixed_preset_data = config.get("fixed_preset_data", "")
         self.preserve_status_on_select = config.get("preserve_status_on_select", False)
         self.mode_count = config.get("mode_count", 5)
+
+    def _bitmap_order(self, bitmap: str) -> str:
+        if not self.msb_first:
+            return bitmap
+        return bytes(int(f"{byte:08b}"[::-1], 2) for byte in bytes.fromhex(bitmap)).hex().upper()
 
     def validate_hex(self, hex_str: str | None) -> bool:
         """Validate hex string length."""
@@ -78,7 +84,7 @@ class RinnaiScheduleManager:
             length_char = self.bytes_per_mode * 2
             
             mode_hex = hex_str[start_char : start_char + length_char]
-            active_hours = decode_schedule_bitmap(mode_hex)
+            active_hours = decode_schedule_bitmap(self._bitmap_order(mode_hex))
             return format_schedule_string(active_hours)
         except ValueError:
             return None
@@ -116,7 +122,7 @@ class RinnaiScheduleManager:
             return None
 
         try:
-            new_mode_hex = parse_schedule_string(schedule_str)
+            new_mode_hex = self._bitmap_order(parse_schedule_string(schedule_str))
             
             start_byte = self.data_start_byte_index + (mode_index - 1) * self.bytes_per_mode
             start_char = start_byte * 2
