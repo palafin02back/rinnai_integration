@@ -1,0 +1,94 @@
+name: Release manifest version
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - custom_components/rinnai/manifest.json
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          manifest=custom_components/rinnai/manifest.json
+          tag=$(jq -er '.version' "$manifest")
+          previous=$(git show "$BEFORE:$manifest" | jq -er '.version')
+          commit=$GITHUB_SHA
+          if [[ "$previous" == "$tag" ]]; then
+            # On initial installation, publish the pending version from the existing master.
+            if git cat-file -e "$BEFORE:.github/workflows/release.yml"; then
+              exit 0
+            fi
+            commit=$BEFORE
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --frozen --extra test python -m pytest -q
+
+  release:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-${{ needs.version.outputs.tag }}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      COMMIT: ${{ needs.version.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          fetch-depth: 0
+      - name: Package and publish
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/$TAG.zip"
+          git archive --format=zip -o "$archive" "$COMMIT" -- . ':!.github'
+          unzip -tq "$archive"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$COMMIT" ]]
+          else
+            git push origin "$COMMIT:refs/tags/$TAG"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            flags=()
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" --verify-tag --draft --title "Release $TAG" --generate-notes "${flags[@]}"
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$TAG" "$archive" --clobber
+            gh release edit "$TAG" --draft=false
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fx "$TAG.zip"
