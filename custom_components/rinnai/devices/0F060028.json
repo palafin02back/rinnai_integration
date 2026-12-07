@@ -45,6 +45,7 @@
       {
         "key": "heating_temp",
         "name": "采暖设定温度",
+        "restore_state": false,
         "state_attribute": "heating_temp",
         "device_class": "temperature",
         "unit_of_measurement": "°C"
@@ -52,6 +53,7 @@
       {
         "key": "hot_water_temp",
         "name": "生活热水设定温度",
+        "restore_state": false,
         "state_attribute": "hot_water_temp",
         "device_class": "temperature",
         "unit_of_measurement": "°C"
@@ -59,12 +61,14 @@
       {
         "key": "burning_state",
         "name": "燃烧状态",
+        "restore_state": false,
         "state_attribute": "burning_state",
         "entity_category": "diagnostic"
       },
       {
         "key": "water_flow_state",
         "name": "水流状态",
+        "restore_state": false,
         "state_attribute": "water_flow_state",
         "entity_category": "diagnostic"
       }

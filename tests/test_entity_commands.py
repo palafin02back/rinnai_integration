@@ -95,6 +95,14 @@ def _install_homeassistant_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
         BOX = "box"
 
     class SensorEntity:
+        @property
+        def device_class(self):
+            return self.entity_description.device_class
+
+        @property
+        def native_value(self):
+            return self._attr_native_value
+
         def async_write_ha_state(self) -> None:
             self._write_count = getattr(self, "_write_count", 0) + 1
 
@@ -1574,3 +1582,49 @@ async def test_bitmap_editor_requires_unlocked_device(entity_modules, model):
     coordinator.state.raw_data["childLock"] = 0
     await editor.async_set_value("0,9,23")
     assert coordinator.commands == [{"cycleReservationTimeSetting": "01 02 80 "}]
+
+@pytest.mark.parametrize(
+    ("model", "key", "saved", "invalid", "valid", "expected"),
+    [
+        ("0F060017", "heating_temp", "42", "2A", "3C00", 60),
+        ("0F060017", "hot_water_temp", "42", "2AXX", "2D00", 45),
+        ("0F060028", "heating_temp", "42", "2A00", "3C", 60),
+        ("0F060028", "hot_water_temp", "42", "z9", "2D", 45),
+        ("0F060028", "burning_state", "燃烧", "00", "55", "未燃烧"),
+        ("0F060028", "water_flow_state", "有水流", "00", "55", "无水流"),
+        ("0F090009", "hot_water_temp", "42", "FF", "2D", 45),
+    ],
+)
+async def test_read_only_sensor_rejects_saved_value_after_invalid_report(
+    entity_modules, monkeypatch, model, key, saved, invalid, valid, expected
+):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    config = next(item for item in profile["entities"]["sensor"] if item["key"] == key)
+    processor = _load_module(
+        "custom_components.rinnai.core.processor", RINNAI_ROOT / "core/processor.py", monkeypatch
+    )
+    coordinator = StubCoordinator({}, profile["state_mapping"])
+    entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
+    entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state=saved))
+    await entity.async_added_to_hass()
+
+    raw_field = profile["state_mapping"][key]
+    for report, public_value in ((invalid, None), (valid, expected), (invalid, None)):
+        coordinator.state.raw_data.update(
+            processor.process_data({raw_field: report}, profile["processors"])
+        )
+        entity._handle_coordinator_update()
+        assert entity.available
+        assert entity.native_value == public_value
+
+
+async def test_legacy_cumulative_sensor_still_restores_on_initial_zero(entity_modules):
+    config = dict(
+        key="gas_usage", name="Gas", device_class="gas", state_class="total_increasing",
+        state_attribute="gas_usage"
+    )
+    coordinator = StubCoordinator({"gasUsed": 0}, {"gas_usage": "gasUsed"})
+    entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
+    entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="68"))
+    await entity.async_added_to_hass()
+    assert entity.native_value == 68
