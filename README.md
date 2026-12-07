@@ -17,7 +17,7 @@
 
 ## 支持设备
 
-本分支包含 18 个独立设备配置。另有 13 个型号按林内智家 Android 3.12.0 的产品映射复用配置，通信时仍使用设备自己的 classID。已发布版本的覆盖范围请以对应版本的 README 为准。
+本分支包含 18 个独立设备配置。另有 14 个型号按林内智家 Android 3.12.0 的产品映射或共用控制页面复用配置，通信时仍使用设备自己的 classID。已发布版本的覆盖范围请以对应版本的 README 为准。
 
 | 独立配置 | classID | 复用该配置的型号及 classID |
 |---|---|---|
@@ -25,7 +25,7 @@
 | G58 采暖炉 | `0F060016` | G53（`0F060023`）、NG58（`0F060021`） |
 | G55 采暖炉 | `0F060G55` | — |
 | C66L 采暖炉 | `0F060002` | C66L_CRL1（`0F060014`） |
-| Q85 采暖炉 | `0F060001` | Q86（`0F06000F`） |
+| Q85 采暖炉 | `0F060001` | Q55A（`0F060008`）、Q86（`0F06000F`） |
 | E86 热水器 | `02720E86` | — |
 | E88 热水器 | `0272000E` | — |
 | E89 热水器 | `02720022` | — |
@@ -247,7 +247,7 @@ G55 和 G56 均提供电源切换按钮，每按一次切换一次电源状态�
 | Q85 / E32 | 分别有 Q85 测试版和 E32 适配记录。[#17](https://github.com/palafin02back/rinnai_integration/pull/17) · [#10](https://github.com/palafin02back/rinnai_integration/issues/10) |
 | E88 | 有设备上报样本可核对字段，预约写回仍需实机确认。[#26](https://github.com/palafin02back/rinnai_integration/pull/26) |
 | G58 | 已有燃烧状态反馈，温控边界仍需实机复核。[#4](https://github.com/palafin02back/rinnai_integration/issues/4) · [#24](https://github.com/palafin02back/rinnai_integration/issues/24) |
-| 其余配置及 13 个复用型号 | 已按配置和协议做离线验证，尚缺逐型号完整实机验收记录。 |
+| 其余配置及 14 个复用型号 | 已按配置和协议做离线验证，尚缺逐型号完整实机验收记录。 |
 
 ---
 

@@ -10,10 +10,11 @@ from ..models.config import RinnaiDeviceConfig
 
 _LOGGER = logging.getLogger(__name__)
 
-# Android Product.shadowClassId. The actual class ID stays on the device
+# Android product aliases and shared control screens. The actual class ID stays on the device
 # and in outbound commands; only the HA capability profile is shared.
 MODEL_ALIASES = {
     "0F060014": ("0F060002", "C66L_CRL1"),
+    "0F060008": ("0F060001", "Q55A"),
     "0F06000F": ("0F060001", "Q86"),
     "0F06001B": ("0F06000C", "G56_ZR"),
     "0F090015": ("0F090004", "RTC-626-WF-HR"),
@@ -32,6 +33,10 @@ MODEL_ALIASES = {
 def _variant_config(base: RinnaiDeviceConfig, model: str) -> RinnaiDeviceConfig:
     config = deepcopy(base)
     config.name = model
+    if model == "Q55A":
+        config.features["heat_type"] = "Q55_HEAT_OVEN"
+        for channel, schedule_type in (("heating", "Q55_HEAT_OVEN"), ("hot_water", "Q55_HOT_WATER")):
+            config.schedule_channels[channel].update(get_type=schedule_type, save_type=schedule_type)
     excluded = {
         "G53": {"energy_mode", "outdoor_mode", "rapid_heating", "auto_adjust"},
         "GS87r": {"massage_mode"},
