@@ -1,0 +1,20 @@
+{
+  "name": "Rinnai OT-629 Remote Controller",
+  "features": {"heat_type": null},
+  "supported_requests": [],
+  "processors": {
+    "hotWaterTempSetting": [{"func": "hex_byte_temperature", "args": [255]}]
+  },
+  "state_mapping": {"hot_water_temp": "hotWaterTempSetting"},
+  "entities": {
+    "sensor": [
+      {
+        "key": "hot_water_temp",
+        "name": "生活热水设定温度",
+        "state_attribute": "hot_water_temp",
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    ]
+  }
+}

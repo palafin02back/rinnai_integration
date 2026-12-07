@@ -47,11 +47,40 @@ def hex4_to_int(value: Any, *args) -> int:
 
 
 @processor
+def hex4_whole_temperature(value: Any, *args) -> int | None:
+    """Read the whole-degree byte of a two-byte temperature report."""
+    if not isinstance(value, str) or len(value) != 4:
+        return None
+    if any(char not in "0123456789abcdefABCDEF" for char in value):
+        return None
+    return int(value[:2], 16)
+
+
+@processor
 def hex_byte_or_padded_temperature(value: Any, *args) -> int:
     """Read a legacy E-series setpoint from a byte or a padded report."""
     if isinstance(value, str) and len(value) <= 2:
         return hex_to_int(value)
     return hex4_to_int(value)
+
+
+@processor
+def hex_byte_temperature(value: Any, unknown_byte: int | None = None) -> int | None:
+    """Decode a single hexadecimal temperature byte without a zero fallback."""
+    if not isinstance(value, str) or len(value) != 2:
+        return None
+    if any(char not in "0123456789abcdefABCDEF" for char in value):
+        return None
+    number = int(value, 16)
+    return None if number == unknown_byte else number
+
+
+@processor
+def hex_byte_choice(value: Any, choices: dict[str, str]) -> str | None:
+    """Expose only configured state bytes; never treat an unknown value as off."""
+    if hex_byte_temperature(value) is None:
+        return None
+    return choices.get(value.upper())
 
 
 @processor
