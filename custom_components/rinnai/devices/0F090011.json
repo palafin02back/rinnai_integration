@@ -1,6 +1,6 @@
 {
   "name": "Rinnai Heat Pump Thermostat",
-  "features": {"heat_type": "HP_THERMOSTAT"},
+  "features": {"heat_type": "HP_THERMOSTAT", "mqtt_command_format": "device_view_model"},
   "supported_requests": [],
   "processors": {
     "heatingTempSetting": ["hex_fraction_to_float"],
@@ -29,7 +29,7 @@
       {"key": "heating_outlet_water_temp", "name": "采暖出水温度", "device_class": "temperature", "state_class": "measurement", "unit_of_measurement": "°C", "state_attribute": "heating_outlet_water_temp"},
       {"key": "outdoor_temperature", "name": "室外温度", "device_class": "temperature", "state_class": "measurement", "unit_of_measurement": "°C", "state_attribute": "outdoor_temperature"},
       {"key": "heating_return_water_temp", "name": "采暖回水温度", "device_class": "temperature", "state_class": "measurement", "unit_of_measurement": "°C", "state_attribute": "heating_return_water_temp"},
-      {"key": "fault_code", "name": "故障码", "entity_category": "diagnostic", "state_attribute": "fault_code"}
+      {"key": "fault_code", "name": "故障码", "entity_category": "diagnostic", "state_attribute": "error_code", "fallback_state_attribute": "fault_code", "fallback_when": [null, ""]}
     ],
     "switch": [
       {"key": "power", "name": "电源", "type": "command_switch", "command_key": "power", "command_on": "01", "command_off": "00", "state_attribute": "power", "on_values": ["1", "01"]},
@@ -43,7 +43,8 @@
       },
       {
         "key": "operation_mode", "name": "运行模式", "type": "command_select", "command_key": "operationMode", "state_attribute": "operation_mode",
-        "options_map": {"自动": "00", "制热": "01", "制冷": "02", "送风": "03", "除湿": "04"}
+        "options_map": {"制冷": "00", "制热": "01", "地暖": "02", "地暖制热": "03", "送风": "04"},
+        "value_aliases": {"制冷": ["0"], "制热": ["1"], "地暖": ["2"], "地暖制热": ["3"], "送风": ["4"]}
       }
     ],
     "number": [

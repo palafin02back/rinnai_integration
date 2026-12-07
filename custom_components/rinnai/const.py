@@ -163,6 +163,16 @@ API_DEFINITIONS: Final = {
         }
     },
     # 空气消耗量（用于净水器等）
+    "auto_adjust_temperature": {
+        "url": "/V1/device/autoAdjustTemperature",
+        "method": "POST",
+        "data": {
+            "deviceId": "{device_id}",
+            "autoAdjustTemperature": "{enabled}",
+            "topValue": "{top}",
+            "bottomValue": "{bottom}",
+        },
+    },
     "air_consumption": {
         "url": "/V1/device/airConsumption",
         "method": "GET",

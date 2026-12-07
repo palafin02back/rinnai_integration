@@ -80,7 +80,7 @@ class RinnaiEntity(CoordinatorEntity, Entity):
                 schedule_config = device.config.schedule_config
                 if schedule_channel := self._entity_config.get("schedule_channel"):
                     channel = device.config.schedule_channels.get(schedule_channel, {})
-                    schedule_config = channel.get("schedule_config", {})
+                    schedule_config = channel.get("schedule_config", schedule_config) if channel else {}
                     if not schedule_config:
                         return None
                 if schedule_config or not schedule_channel:
@@ -91,6 +91,27 @@ class RinnaiEntity(CoordinatorEntity, Entity):
     def schedule_channel(self) -> str | None:
         """Return the schedule channel selected by this entity."""
         return self._entity_config.get("schedule_channel")
+
+    async def save_selected_schedule(self, schedule: str, mode: int) -> bool:
+        """Store the selected slot and sync its device bitmap where required."""
+        channels = self._device.config.schedule_channels
+        key = channels.get(self.schedule_channel, {}).get("active_bitmap_key")
+        manager = self.schedule_manager
+        if key:
+            schedule = manager.update_mode_index(schedule, mode)
+            if not schedule:
+                return False
+        if not await self.coordinator.client.save_schedule_hour(
+            self._device_id, schedule, schedule_channel=self.schedule_channel
+        ):
+            return False
+        if key:
+            start = 2 * (manager.data_start_byte_index + (mode - 1) * manager.bytes_per_mode)
+            bitmap = schedule[start:start + 2 * manager.bytes_per_mode]
+            if bitmap.upper() != str(self.get_state_value(key)).upper():
+                if not await self.coordinator.async_send_command(self._device_id, {key: bitmap}):
+                    raise ValueError("Schedule saved, but the device bitmap could not be updated")
+        return True
 
     def packed_temperature_bounds(self, lower: float, upper: float) -> tuple[float, float]:
         """Decode the G58 upper/lower pair, each a two-byte temperature."""

@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -51,8 +52,24 @@ class RinnaiCommandButton(RinnaiEntity, ButtonEntity):
         self._command_key = config["command_key"]
         self._command_value = config["command_value"]
 
+    def _can_press(self) -> bool:
+        if self._command_key != "forceRegen":
+            return True
+        return bool(
+            self._device and self._device.online
+            and str(self.get_state_value("work_mode")) in ("0", "00")
+            and str(self.get_state_value("error_code")) in ("0", "00")
+            and str(self.get_state_value("salt_alarm")) in ("0", "00")
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._can_press()
+
     async def async_press(self) -> None:
         """Send one stateless command and leave state reporting to sensors."""
+        if not self._can_press():
+            raise HomeAssistantError("Regeneration requires an online softener in working mode without a fault or salt alarm")
         if not await self.coordinator.async_send_command(
             self._device_id,
             RinnaiCommand.stateless({self._command_key: self._command_value}),

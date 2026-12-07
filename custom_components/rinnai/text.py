@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.components.text import TextEntity
@@ -12,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import RinnaiCoordinator
 from .core.command import decode_time_hex_pair, encode_time_hex_pair
+from .core.util import decode_schedule_bitmap, format_schedule_string, parse_schedule_string
 from .entity import RinnaiEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,6 +69,12 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
     def _update_attributes(self) -> None:
         if self._command_type == "schedule_data" and self._mode_index:
             self._update_schedule_data()
+        elif self._command_type == "mqtt_schedule_bitmap":
+            raw = "".join(str(self.get_state_value(self._state_attribute)).split())
+            self._attr_native_value = (
+                format_schedule_string(decode_schedule_bitmap(raw))
+                if re.fullmatch(r"[0-9a-fA-F]{6}", raw) else None
+            )
         elif self._command_type == "time_hex_pair" and self._state_attribute:
             try:
                 self._attr_native_value = decode_time_hex_pair(
@@ -95,6 +103,14 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
         if self._command_type == "schedule_data" and self._mode_index:
             async with self._device.schedule_lock:
                 await self._set_schedule_data(value)
+        elif self._command_type == "mqtt_schedule_bitmap":
+            if str(self.get_state_value("child_lock")) not in {"0", "00"}:
+                raise ValueError("Unlock the device before changing its circulation schedule")
+            bitmap = parse_schedule_string(value)
+            wire = "".join(f"{bitmap[i:i+2]} " for i in (0, 2, 4))
+            if await self.coordinator.async_send_command(self._device_id, {self._command_key: wire}):
+                self._attr_native_value = format_schedule_string(decode_schedule_bitmap(bitmap))
+                self.async_write_ha_state()
         elif self._command_type == "time_hex_pair" and self._command_key:
             await self._set_time_hex_pair(value)
 
@@ -123,11 +139,7 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
         if not new_hex:
             return
             
-        if await self.coordinator.client.save_schedule_hour(
-            self._device_id,
-            new_hex,
-            schedule_channel=self.schedule_channel,
-        ):
+        if await self.save_selected_schedule(new_hex, self._mode_index):
             await self.coordinator.async_refresh_schedule(
                 self._device_id, schedule_channel=self.schedule_channel
             )

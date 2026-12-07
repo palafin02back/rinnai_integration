@@ -72,6 +72,7 @@
         ]
     },
     "state_mapping": {
+        "fault_code": "faultCode",
         "hot_water_temp": "hotWaterTempSetting",
         "heating_temp_nm": "heatingTempSettingNM",
         "heating_temp_hes": "heatingTempSettingHES",
@@ -93,6 +94,15 @@
         "yesterday_gas_consumption": "yesterdayGasConsumption"
     },
     "entities": {
+        "button": [
+            {
+                "key": "power_toggle",
+                "name": "切换整机电源",
+                "type": "command_button",
+                "command_key": "power",
+                "command_value": "31"
+            }
+        ],
         "water_heater": [
             {
                 "name": "热水器",
@@ -353,6 +363,12 @@
         ],
         "sensor": [
             {
+                "key": "fault_code",
+                "name": "故障码",
+                "entity_category": "diagnostic",
+                "state_attribute": "fault_code"
+            },
+            {
                 "key": "hot_water_temp",
                 "name": "生活热水设定温度",
                 "device_class": "temperature",
@@ -396,6 +412,63 @@
                 "unit_of_measurement": "m³",
                 "entity_category": "diagnostic",
                 "state_attribute": "gas_usage",
+                "experimental": true
+            },
+            {
+                "key": "supply_time",
+                "name": "实际使用时间",
+                "device_class": "duration",
+                "unit_of_measurement": "d",
+                "entity_category": "diagnostic",
+                "state_attribute": "supply_time",
+                "experimental": true
+            },
+            {
+                "key": "total_power_supply_time",
+                "name": "累计通电时间",
+                "device_class": "duration",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "d",
+                "entity_category": "diagnostic",
+                "state_attribute": "total_power_supply_time",
+                "experimental": true
+            },
+            {
+                "key": "total_heating_burning_time",
+                "name": "采暖累计燃烧时间",
+                "device_class": "duration",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "h",
+                "entity_category": "diagnostic",
+                "state_attribute": "total_heating_burning_time",
+                "experimental": true
+            },
+            {
+                "key": "total_hot_water_burning_time",
+                "name": "热水累计燃烧时间",
+                "device_class": "duration",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "h",
+                "entity_category": "diagnostic",
+                "state_attribute": "total_hot_water_burning_time",
+                "experimental": true
+            },
+            {
+                "key": "heating_burning_times",
+                "name": "采暖点火次数",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "次",
+                "entity_category": "diagnostic",
+                "state_attribute": "heating_burning_times",
+                "experimental": true
+            },
+            {
+                "key": "hot_water_burning_times",
+                "name": "热水点火次数",
+                "state_class": "total_increasing",
+                "unit_of_measurement": "次",
+                "entity_category": "diagnostic",
+                "state_attribute": "hot_water_burning_times",
                 "experimental": true
             },
             {

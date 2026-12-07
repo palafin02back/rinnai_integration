@@ -134,6 +134,9 @@ class TestStateMappingConsistency:
         "rapidHeating", "heatingReservationMode", "hotWaterReservationMode",
         "heatingTiming", "roomTempControl", "rapidHotWater",
         "usuallyReservationSetting", "regenStartTime",
+        # G58 intelligent temperature control fields read by the App.
+        "autoAdjustTemperature", "autoAdjustTemperatureTopValue",
+        "autoAdjustTemperatureBottomValue", "hpUnitWatching",
         # Synthetic fields injected by coordinator (not from MQTT/processors)
         "monthlyGasConsumption", "yearlyGasConsumption",
         "todayGasConsumption", "yesterdayGasConsumption",
