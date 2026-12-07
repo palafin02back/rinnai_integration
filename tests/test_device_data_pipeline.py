@@ -266,7 +266,7 @@ def test_heat_pump_return_temperature_report(model_modules, raw, expected):
     ("0F090015", "0F090004"), ("0F060023", "0F060016"), ("0F060021", "0F060016"),
     ("0272000a", "02720E66"), ("02720013", "0272000D"), ("02720012", "0272000D"),
     ("02720027", "0272000D"), ("0272001A", "0272000D"), ("0272001D", "02720010"),
-    ("02720024", "0272001C"),
+    ("02720024", "0272001C"), ("0F060008", "0F060001"),
 ])
 def test_alias_preserves_wire_identity(model_modules, alias, parent):
     device = model_modules.RinnaiDevice(device_id="variant")
@@ -294,3 +294,17 @@ def test_alias_options_do_not_leak_between_profiles(model_modules):
     assert any("按摩" in label for label in options("02720E66"))
     assert all("按摩" not in label for label in options("0272000a"))
     assert all(item["key"] != "massage_mode" for item in manager.get_config("02720024").entities["switch"])
+
+
+def test_q55a_loads_q85_controls_with_own_schedule_types(model_modules):
+    device = model_modules.RinnaiDevice(device_id="q55a")
+    device.update_from_api_data({"deviceType": "0F060008"})
+    config = device.config
+    parent = model_modules.config_manager.get_config("0F060001")
+    assert config.name == "Q55A"
+    assert config.entities == parent.entities
+    assert config.features["heat_type"] == "Q55_HEAT_OVEN"
+    for channel, suffix in (("heating", "HEAT_OVEN"), ("hot_water", "HOT_WATER")):
+        for field in ("get_type", "save_type"):
+            assert config.schedule_channels[channel][field] == f"Q55_{suffix}"
+            assert parent.schedule_channels[channel][field] == f"Q85_{suffix}"
