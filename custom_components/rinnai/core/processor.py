@@ -31,6 +31,21 @@ def hex_to_int(value: Any, *args) -> int:
             return 0
     return 0
 
+
+@processor
+def hex_prefix_choice(
+    value: Any, byte_count: int, choices: dict[str, str]
+) -> str | None:
+    """Map the first byte of an exact-length hexadecimal device report."""
+    if not isinstance(value, str):
+        return None
+    if len(value) != byte_count * 2 or any(
+        digit not in "0123456789abcdefABCDEF" for digit in value
+    ):
+        return None
+    return choices.get(value[:2].upper())
+
+
 @processor
 def hex4_to_int(value: Any, *args) -> int:
     """Convert hex string to integer."""

@@ -241,6 +241,70 @@ def entity_modules(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     )
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            {"operationMode": "422C34", "burningStateCH": "30", "burningStateDHW": "30"},
+            ("Standby", "Standby", "Standby"),
+        ),
+        (
+            {"operationMode": "432c34", "burningStateCH": "31", "burningStateDHW": "30"},
+            ("Heating", "Burning", "Standby"),
+        ),
+        (
+            {"operationMode": "432C34", "burningStateCH": "30", "burningStateDHW": "31"},
+            ("Heating", "Standby", "Burning"),
+        ),
+        (
+            {"operationMode": "44ABCD", "burningStateCH": "32", "burningStateDHW": "33"},
+            (None, None, None),
+        ),
+        (
+            {"operationMode": "42zzzz", "burningStateCH": "", "burningStateDHW": "0031"},
+            (None, None, None),
+        ),
+        (
+            {"operationMode": " 422C34", "burningStateCH": 31, "burningStateDHW": None},
+            (None, None, None),
+        ),
+        ({"operationMode": "42"}, (None, None, None)),
+        ({"burningStateDHW": "31"}, (None, None, "Burning")),
+        ({}, (None, None, None)),
+    ],
+)
+async def test_reb_read_only_states_ignore_saved_snapshot(entity_modules, raw, expected):
+    from custom_components.rinnai.core.config_manager import ConfigManager
+    from custom_components.rinnai.core.processor import process_data
+
+    manager = ConfigManager()
+    manager.load_configs(str(RINNAI_ROOT / "devices"))
+    profile = manager.get_config("0f060b0b")
+    assert profile is not None
+    assert profile.supported_requests == []
+    assert not profile.schedule_channels
+    assert set(profile.entities) == {"sensor"}
+
+    coordinator = StubCoordinator(process_data(raw, profile.processors), profile.state_mapping)
+    sensors = [
+        entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", cfg)
+        for cfg in profile.entities["sensor"]
+    ]
+    for sensor in sensors:
+        sensor.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="Burning"))
+        await sensor.async_added_to_hass()
+        sensor.async_get_last_state.assert_not_awaited()
+    assert tuple(sensor._attr_native_value for sensor in sensors) == expected
+
+    # A new malformed report must become unknown, not resurrect the saved state.
+    malformed = {"operationMode": "4", "burningStateCH": "3", "burningStateDHW": "3"}
+    coordinator.state.raw_data.update(process_data(malformed, profile.processors))
+    for sensor in sensors:
+        sensor._handle_coordinator_update()
+        assert sensor._attr_native_value is None
+    assert coordinator.commands == []
+
+
 class StubCoordinator:
     def __init__(
         self,
