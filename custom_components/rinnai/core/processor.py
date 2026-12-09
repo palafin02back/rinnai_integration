@@ -69,6 +69,14 @@ def signed_tenths_temperature(value: Any, *args) -> float | None:
 
 
 @processor
+def zj_reported_burning_state(value: Any) -> str | None:
+    """Read the cooker burner's reported decimal flag, not a control."""
+    if not isinstance(value, str):
+        return None
+    return {"0": "Off", "00": "Off", "1": "On", "01": "On"}.get(value)
+
+
+@processor
 def hex_fraction_to_float(value: Any, *args) -> float:
     """Decode a two-byte temperature whose second byte stores tenths."""
     if isinstance(value, (int, float)):
