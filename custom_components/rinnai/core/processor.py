@@ -54,6 +54,50 @@ def hex_byte_or_padded_temperature(value: Any, *args) -> int:
     return hex4_to_int(value)
 
 
+def _parse_bounded_hex(value: Any, max_digits: int) -> int | None:
+    """Read a hexadecimal value without converting missing reports to zero."""
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= max_digits
+        or any(digit not in "0123456789abcdefABCDEF" for digit in value)
+    ):
+        return None
+    return int(value, 16)
+
+
+@processor
+def hex_report_choice(value: Any, max_digits: int, choices: list[int]) -> int | None:
+    """Accept only documented numerical states after parsing the whole value."""
+    number = _parse_bounded_hex(value, max_digits)
+    return number if number in choices else None
+
+
+@processor
+def e73_operation_mode(value: Any) -> str | None:
+    """Decode the E73 power and mode bits in display priority order."""
+    mode = _parse_bounded_hex(value, 4)
+    if mode is None or mode & ~0xF8:
+        return None
+    if not mode & 0x80:
+        return "Off"
+    boost, micro_bubble, massage, bath = (bool(mode & bit) for bit in (0x40, 0x20, 0x10, 0x08))
+    if micro_bubble and bath:
+        return "Micro Bubble Bath"
+    if boost and bath:
+        return "Boost Bath"
+    if boost and massage:
+        return "Boost Massage"
+    if boost:
+        return "Boost"
+    if micro_bubble:
+        return "Micro Bubble"
+    if massage:
+        return "Massage"
+    if bath:
+        return "Bath"
+    return "Normal"
+
+
 @processor
 def signed_tenths_temperature(value: Any, *args) -> float | None:
     """Decode a heat-pump return temperature in signed 16-bit tenths."""
