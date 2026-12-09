@@ -150,6 +150,13 @@ def process_value(value: Any, processor_configs: list[dict[str, Any] | str]) -> 
             
     return result
 
+@processor
+def wdispenser_measured_temperature(value: Any) -> int | None:
+    """Read the dispenser's tenths-of-a-degree value as the App displays it."""
+    number = reported_bounded_hex(value, 2549)
+    return number // 10 if number is not None else None
+
+
 def process_data(raw_data: dict[str, Any], config_processors: dict[str, list[Any]]) -> dict[str, Any]:
     """Process raw data dictionary based on configuration."""
     processed_data = {}
@@ -166,3 +173,16 @@ def process_data(raw_data: dict[str, Any], config_processors: dict[str, list[Any
                 _LOGGER.warning("Failed to process field '%s' (value=%r): %s", field, raw_data[field], e)
             
     return processed_data
+
+
+@processor
+def reported_bounded_hex(value: Any, upper: int) -> int | None:
+    """Decode an unsigned hex report without substituting a default."""
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 8
+        or any(digit not in "0123456789abcdefABCDEF" for digit in value)
+    ):
+        return None
+    number = int(value, 16)
+    return number if number <= upper else None

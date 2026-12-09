@@ -1,0 +1,132 @@
+{
+    "_comment": "RWTS 商用饮水机。只读设备报文，不创建控制、写温度或预约。",
+    "name": "Rinnai Water Dispenser",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": [],
+        "state_aliases": {
+            "forthFilterRemainingLife": "filterPP",
+            "secondFilterRemainingLife": "filterCF",
+            "thirdFilterRemainingLife": "filterRO",
+            "firstFilterRemainingLife": "filterCB",
+            "hotWaterTempSetting": "heatTemp"
+        }
+    },
+    "supported_requests": [],
+    "processors": {
+        "filterPP": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "filterCF": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "filterRO": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "filterCB": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "hotWaterTempOperate": [
+            "wdispenser_measured_temperature"
+        ],
+        "heatTemp": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    254
+                ]
+            }
+        ],
+        "csTds": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    2147483647
+                ]
+            }
+        ]
+    },
+    "state_mapping": {
+        "pp_filter_life": "filterPP",
+        "cf_filter_life": "filterCF",
+        "ro_filter_life": "filterRO",
+        "cb_filter_life": "filterCB",
+        "water_temperature": "hotWaterTempOperate",
+        "heat_set_temperature": "heatTemp",
+        "tds": "csTds"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "pp_filter_life",
+                "name": "PP 滤芯剩余寿命",
+                "state_attribute": "pp_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "cf_filter_life",
+                "name": "CF 滤芯剩余寿命",
+                "state_attribute": "cf_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "ro_filter_life",
+                "name": "RO 滤芯剩余寿命",
+                "state_attribute": "ro_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "cb_filter_life",
+                "name": "CB 滤芯剩余寿命",
+                "state_attribute": "cb_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "water_temperature",
+                "name": "当前水温",
+                "state_attribute": "water_temperature",
+                "restore_state": false,
+                "unit_of_measurement": "°C",
+                "device_class": "temperature"
+            },
+            {
+                "key": "heat_set_temperature",
+                "name": "加热设定温度",
+                "state_attribute": "heat_set_temperature",
+                "restore_state": false,
+                "unit_of_measurement": "°C",
+                "device_class": "temperature"
+            },
+            {
+                "key": "tds",
+                "name": "TDS 读数",
+                "state_attribute": "tds",
+                "restore_state": false
+            }
+        ]
+    }
+}
