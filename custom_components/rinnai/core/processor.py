@@ -97,6 +97,20 @@ def multiply(value: Any, factor: float | int) -> float | int:
         return 0
 
 @processor
+def wro_reported_mode(value: Any) -> str | None:
+    """Decode explicit WRO mode branches, not the App's default label."""
+    if not isinstance(value, str):
+        return None
+    return {
+        "00": "Standby",
+        "02": "Filter warning",
+        "03": "Flushing",
+        "04": "Filter expired",
+        "05": "Flushing",
+    }.get(value)
+
+
+@processor
 def divide(value: Any, factor: float | int) -> float:
     """Divide value by factor."""
     try:
@@ -179,17 +193,3 @@ def reported_bounded_hex(value: Any, upper: int) -> int | None:
         return None
     number = int(value, 16)
     return number if number <= upper else None
-
-
-@processor
-def wro_reported_mode(value: Any) -> str | None:
-    """Decode explicit WRO mode branches, not the App's default label."""
-    if not isinstance(value, str):
-        return None
-    return {
-        "00": "Standby",
-        "02": "Filter warning",
-        "03": "Flushing",
-        "04": "Filter expired",
-        "05": "Flushing",
-    }.get(value)
