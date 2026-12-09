@@ -1,0 +1,51 @@
+{
+    "_comment": "RUS-**GC67R 系列，只读状态，不提供控制或预约。",
+    "name": "Rinnai Hot Water Heater GC67r",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "hotWaterTempSetting": [
+            {"func": "reported_fractional_setpoint", "args": [32, 60]}
+        ],
+        "temporaryCycleInsulationTime": [
+            {"func": "reported_hex_minutes", "args": [[30, 60, 90, 120, 150, 180, 210, 240]]}
+        ],
+        "temporaryCycleInsulationSetting": [
+            "gc67r_cycle_setting"
+        ]
+    },
+    "state_mapping": {
+        "hot_water_temp": "hotWaterTempSetting",
+        "temporary_cycle_insulation_time": "temporaryCycleInsulationTime",
+        "temporary_cycle_insulation_setting": "temporaryCycleInsulationSetting"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "hot_water_temp",
+                "name": "热水设定温度",
+                "state_attribute": "hot_water_temp",
+                "restore_state": false,
+                "device_class": "temperature",
+                "unit_of_measurement": "°C"
+            },
+            {
+                "key": "temporary_cycle_insulation_time",
+                "name": "临时循环保温设定时长",
+                "state_attribute": "temporary_cycle_insulation_time",
+                "restore_state": false,
+                "device_class": "duration",
+                "unit_of_measurement": "min"
+            },
+            {
+                "key": "temporary_cycle_insulation_setting",
+                "name": "临时循环保温开关状态",
+                "state_attribute": "temporary_cycle_insulation_setting",
+                "restore_state": false
+            }
+        ]
+    }
+}
