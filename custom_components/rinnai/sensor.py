@@ -111,13 +111,14 @@ class RinnaiGenericSensor(RinnaiEntity, SensorEntity, RestoreEntity):
             str(value)
             for value in config.get("fallback_when", ["", "0", "00", "Error", "error"])
         }
+        self._restore_state = config.get("restore_state", True)
         self._restored_native_value = None
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
         await super().async_added_to_hass()
         
-        if (last_state := await self.async_get_last_state()) is not None:
+        if self._restore_state and (last_state := await self.async_get_last_state()) is not None:
             try:
                 if last_state.state not in (None, "unknown", "unavailable"):
                     if self.device_class in (SensorDeviceClass.DURATION, SensorDeviceClass.GAS, SensorDeviceClass.TEMPERATURE):
