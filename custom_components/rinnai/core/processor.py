@@ -166,3 +166,30 @@ def process_data(raw_data: dict[str, Any], config_processors: dict[str, list[Any
                 _LOGGER.warning("Failed to process field '%s' (value=%r): %s", field, raw_data[field], e)
             
     return processed_data
+
+
+@processor
+def reported_bounded_hex(value: Any, upper: int) -> int | None:
+    """Decode an unsigned hex report without substituting a default."""
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 8
+        or any(digit not in "0123456789abcdefABCDEF" for digit in value)
+    ):
+        return None
+    number = int(value, 16)
+    return number if number <= upper else None
+
+
+@processor
+def wro_reported_mode(value: Any) -> str | None:
+    """Decode explicit WRO mode branches, not the App's default label."""
+    if not isinstance(value, str):
+        return None
+    return {
+        "00": "Standby",
+        "02": "Filter warning",
+        "03": "Flushing",
+        "04": "Filter expired",
+        "05": "Flushing",
+    }.get(value)
