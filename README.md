@@ -4,7 +4,7 @@
 [![GitHub release](https://img.shields.io/github/release/palafin02back/rinnai_integration.svg)](https://github.com/palafin02back/rinnai_integration/releases)
 [![GitHub license](https://img.shields.io/github/license/palafin02back/rinnai_integration.svg)](https://github.com/palafin02back/rinnai_integration/blob/master/LICENSE)
 
-在 Home Assistant 中查看和控制林内采暖炉、热水器、温控器、热泵和软水器。
+在 Home Assistant 中查看和控制林内采暖炉、热水器、温控器、热泵、净水设备和燃气灶。
 
 ---
 
@@ -41,6 +41,24 @@
 | 净水软水器 | `0F070006` | — |
 
 G53 无节能、外出、快速采暖和自动调节控制。GS87r 无按摩开关。S71W 无按摩开关和按摩模式。
+
+### 只读支持（尚未实机验证）
+
+| 型号 | `deviceType` | 可读取状态 |
+|---|---|---|
+| G68 | `0F060017` | 采暖、热水设定温度 |
+| C35 | `0F060028` | 采暖、热水设定温度，燃烧、水流状态 |
+| OT-629 | `0F090009` | 热水设定温度 |
+| REB | `0F060B0B` | 运行模式、采暖及热水燃烧状态 |
+| E73 | `02720E73` | 运行模式、热水设定温度、浴缸设定水量 |
+| GC67r / GD77r / R66G | `02720025` / `02720029` / `02720026` | 热水设定温度、临时循环保温开关及设定时长 |
+| E16 / E17 / E20 / E23 | `02720019` / `02720018` / `0272001E` / `0272001F` | 设定温度、当前水温、电源及加热状态 |
+| WRO | `0F07RWTS` | 水温、运行状态、CB/CF/RO 滤芯寿命 |
+| WDispenser | `0F070005` | PP/CF/RO/CB 滤芯寿命、当前及设定水温、TDS |
+| TFT | `0F0B0007` | 系统出回水温度、风机及四组循环泵状态 |
+| ZJ | `0F050020` | 左右灶燃烧上报状态 |
+
+以上型号不提供控制或预约。设定值不代表实测值，循环保温开关不代表泵实际运行，设定时长不是倒计时。无效或缺失数据显示为未知。燃烧状态不得作为安全检测或联锁依据。
 
 ### 实机反馈
 
