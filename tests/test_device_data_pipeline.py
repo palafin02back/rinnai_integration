@@ -135,9 +135,9 @@ def _processor_names(processors: list[Any]) -> list[str]:
 
 def _sample_for_processor(processors: list[Any]) -> Any:
     names = _processor_names(processors)
-    if "hex4_to_int" in names:
+    if {"hex4_to_int", "hex4_whole_temperature"}.intersection(names):
         return "2A00"
-    if "hex_to_int" in names:
+    if {"hex_to_int", "hex_byte_temperature"}.intersection(names):
         return "2A"
     if any(name in names for name in ("divide", "multiply", "to_type")):
         return "2"
@@ -308,3 +308,87 @@ def test_q55a_loads_q85_controls_with_own_schedule_types(model_modules):
         for field in ("get_type", "save_type"):
             assert config.schedule_channels[channel][field] == f"Q55_{suffix}"
             assert parent.schedule_channels[channel][field] == f"Q85_{suffix}"
+
+def test_g68_is_an_independent_read_only_profile(model_modules):
+    device = model_modules.RinnaiDevice("g68")
+    device.update_from_api_data({"deviceType": "0F060017"})
+    assert device.config.name == "Rinnai Boiler G68"
+    assert set(device.config.entities) == {"sensor"}
+    assert {ent["key"] for ent in device.config.entities["sensor"]} == {
+        "heating_temp", "hot_water_temp"
+    }
+    assert device.config.supported_requests == []
+    assert device.config.schedule_channels == {}
+    assert device.state.raw_data.get("heatTempSetting") is None
+    assert device.state.raw_data.get("hotWaterTempSetting") is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [
+        ("2a05", 42), ("3C00", 60), ("3c", None),
+        ("3CXX", None), ("3C0000", None), (None, None), (60, None),
+    ]
+)
+def test_g68_decodes_setpoint_reports(model_modules, raw, expected):
+    device = model_modules.RinnaiDevice("g68")
+    device.update_from_api_data({"deviceType": "0F060017", "hotWaterTempSetting": "2800"})
+    device.update_state({"heatTempSetting": raw})
+    assert device.state.raw_data["heatTempSetting"] == expected
+    assert device.state.raw_data["hotWaterTempSetting"] == 40
+
+def test_c35_is_an_independent_read_only_profile(model_modules):
+    device = model_modules.RinnaiDevice("c35")
+    device.update_from_api_data({"deviceType": "0F060028"})
+    assert device.config.name == "Rinnai Boiler C35"
+    assert set(device.config.entities) == {"sensor"}
+    assert {ent["key"] for ent in device.config.entities["sensor"]} == {
+        "heating_temp", "hot_water_temp", "burning_state", "water_flow_state"
+    }
+    assert device.config.supported_requests == []
+    assert device.config.schedule_channels == {}
+    assert device.state.raw_data.get("waterFlowState") is None
+
+
+@pytest.mark.parametrize(
+    ("raw_temp", "raw_status", "temp", "burning", "flow"),
+    [
+        ("2d", "aa", 45, "燃烧", "有水流"),
+        ("28", "55", 40, "未燃烧", "无水流"),
+        ("2D00", "00", None, None, None),
+        ("zz", "???", None, None, None),
+        (None, None, None, None, None),
+    ],
+)
+def test_c35_decodes_its_own_report_format(
+    model_modules, raw_temp, raw_status, temp, burning, flow
+):
+    device = model_modules.RinnaiDevice("c35")
+    device.update_from_api_data({"deviceType": "0F060028"})
+    device.update_state({
+        "heatTempSetting": raw_temp, "hotWaterTempSetting": raw_temp,
+        "burningState": raw_status, "waterFlowState": raw_status,
+    })
+    raw = device.state.raw_data
+    assert raw["heatTempSetting"] == raw["hotWaterTempSetting"] == temp
+    assert raw["burningState"] == burning
+    assert raw["waterFlowState"] == flow
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [
+        ("2D", 45), ("3c", 60), ("FF", None), ("ff", None),
+        ("2D00", None), (None, None), ("z9", None),
+    ],
+)
+def test_ot629_only_exposes_known_water_setpoint(model_modules, raw, expected):
+    device = model_modules.RinnaiDevice("ot629")
+    device.update_from_api_data({"deviceType": "0F090009"})
+    assert device.config.name == "Rinnai OT-629 Remote Controller"
+    assert set(device.config.entities) == {"sensor"}
+    assert [ent["key"] for ent in device.config.entities["sensor"]] == ["hot_water_temp"]
+    assert device.config.supported_requests == []
+    assert device.state.raw_data.get("hotWaterTempSetting") is None
+
+    device.update_state({"hotWaterTempSetting": "2A"})
+    assert device.state.raw_data["hotWaterTempSetting"] == 42
+    device.update_state({"hotWaterTempSetting": raw})
+    assert device.state.raw_data["hotWaterTempSetting"] == expected

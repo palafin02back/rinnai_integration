@@ -1,0 +1,39 @@
+{
+  "name": "Rinnai Boiler G68",
+  "features": {
+    "heat_type": "0"
+  },
+  "supported_requests": [],
+  "processors": {
+    "heatTempSetting": [
+      "hex4_whole_temperature"
+    ],
+    "hotWaterTempSetting": [
+      "hex4_whole_temperature"
+    ]
+  },
+  "state_mapping": {
+    "heating_temp": "heatTempSetting",
+    "hot_water_temp": "hotWaterTempSetting"
+  },
+  "entities": {
+    "sensor": [
+      {
+        "key": "heating_temp",
+        "name": "采暖设定温度",
+        "restore_state": false,
+        "state_attribute": "heating_temp",
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      },
+      {
+        "key": "hot_water_temp",
+        "name": "生活热水设定温度",
+        "restore_state": false,
+        "state_attribute": "hot_water_temp",
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    ]
+  }
+}
