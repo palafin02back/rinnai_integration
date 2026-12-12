@@ -1,0 +1,71 @@
+{
+    "_comment": "DSG60-E20PN 系列，只读状态，不提供控制或预约。",
+    "name": "Rinnai Electric Water Heater E20",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "hotWaterTempSetting": [
+            {
+                "func": "reported_electric_temperature",
+                "args": [
+                    3
+                ]
+            }
+        ],
+        "hotWaterOutletWaterTemp": [
+            {
+                "func": "reported_electric_temperature",
+                "args": [
+                    1
+                ]
+            }
+        ],
+        "power": [
+            "reported_electric_on_off"
+        ],
+        "hotWaterWarmStatus": [
+            "reported_electric_on_off"
+        ]
+    },
+    "state_mapping": {
+        "hot_water_temp": "hotWaterTempSetting",
+        "outlet_water_temp": "hotWaterOutletWaterTemp",
+        "power": "power",
+        "water_heating": "hotWaterWarmStatus"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "hot_water_temp",
+                "name": "热水设定温度",
+                "state_attribute": "hot_water_temp",
+                "restore_state": false,
+                "device_class": "temperature",
+                "unit_of_measurement": "°C"
+            },
+            {
+                "key": "outlet_water_temp",
+                "name": "当前水温",
+                "state_attribute": "outlet_water_temp",
+                "restore_state": false,
+                "device_class": "temperature",
+                "unit_of_measurement": "°C"
+            },
+            {
+                "key": "power",
+                "name": "电源状态",
+                "state_attribute": "power",
+                "restore_state": false
+            },
+            {
+                "key": "water_heating",
+                "name": "热水加热状态",
+                "state_attribute": "water_heating",
+                "restore_state": false
+            }
+        ]
+    }
+}
