@@ -1,0 +1,77 @@
+{
+    "_comment": "REB 进口系列（GBoiler）：仅提供有报告支持的只读状态，见 issue #18。",
+    "name": "Rinnai REB GBoiler",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "operationMode": [
+            {
+                "func": "hex_prefix_choice",
+                "args": [
+                    3,
+                    {
+                        "42": "Standby",
+                        "43": "Heating"
+                    }
+                ]
+            }
+        ],
+        "burningStateCH": [
+            {
+                "func": "hex_prefix_choice",
+                "args": [
+                    1,
+                    {
+                        "30": "Standby",
+                        "31": "Burning"
+                    }
+                ]
+            }
+        ],
+        "burningStateDHW": [
+            {
+                "func": "hex_prefix_choice",
+                "args": [
+                    1,
+                    {
+                        "30": "Standby",
+                        "31": "Burning"
+                    }
+                ]
+            }
+        ]
+    },
+    "state_mapping": {
+        "operation_mode": "operationMode",
+        "burning_state_ch": "burningStateCH",
+        "burning_state_dhw": "burningStateDHW"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "operation_mode",
+                "name": "运行模式",
+                "entity_category": "diagnostic",
+                "restore_state": false,
+                "state_attribute": "operation_mode"
+            },
+            {
+                "key": "burning_state_ch",
+                "name": "采暖燃烧状态",
+                "entity_category": "diagnostic",
+                "restore_state": false,
+                "state_attribute": "burning_state_ch"
+            },
+            {
+                "key": "burning_state_dhw",
+                "name": "热水燃烧状态",
+                "entity_category": "diagnostic",
+                "restore_state": false,
+                "state_attribute": "burning_state_dhw"
+            }
+        ]
+    }
+}
