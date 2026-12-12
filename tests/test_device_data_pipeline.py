@@ -279,6 +279,33 @@ def test_g58_issue4_temperature_report(model_modules):
     assert device.state.raw_data["heatTempSetting"] == 60
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (("3200", "3c", "30"), (50.0, 60, "Off")),
+        (("2805", "1E", "31"), (40.5, 30, "On")),
+        (("20", "F0", "31"), (32.0, 240, "On")),
+        (("3C01", "01", "00"), (None, None, None)),
+        (("280A", "003C", None), (None, None, None)),
+        (("FF00", "FF", "32"), (None, None, None)),
+        (("2X05", "zz", 31), (None, None, None)),
+        ((None, None, ""), (None, None, None)),
+    ],
+)
+def test_gc67r_setpoint_cycle_status_and_duration(model_modules, value, expected):
+    fields = ("hotWaterTempSetting", "temporaryCycleInsulationTime", "temporaryCycleInsulationSetting")
+    device = model_modules.RinnaiDevice("gc67r")
+    device.update_from_api_data({"deviceType": "02720025"})
+    assert device.config is not None
+    assert device.config.supported_requests == []
+    assert not device.config.schedule_channels
+    assert set(device.config.entities) == {"sensor"}
+    assert all(e["restore_state"] is False for e in device.config.entities["sensor"])
+
+    device.update_state(dict(zip(fields, ("2805", "1E", "31"))))
+    device.update_state(dict(zip(fields, value)))
+    assert tuple(device.state.raw_data[key] for key in fields) == expected
+
 @pytest.mark.parametrize("model", ["02720E66", "02720E76"])
 @pytest.mark.parametrize("raw", ["28", "2800", 40])
 def test_relative_water_heater_temperature_reports(model_modules, model, raw):

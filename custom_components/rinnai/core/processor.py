@@ -173,6 +173,40 @@ def hex_fraction_to_float(value: Any, *args) -> float:
     return 0.0
 
 @processor
+def reported_fractional_setpoint(value: Any, lower: float, upper: float) -> float | None:
+    """Read the degrees/tenths report without substituting a default."""
+    if (
+        not isinstance(value, str)
+        or len(value) not in (2, 4)
+        or any(digit not in "0123456789abcdefABCDEF" for digit in value)
+    ):
+        return None
+    whole = int(value[:2], 16)
+    tenths = int(value[2:], 16) if len(value) == 4 else 0
+    temperature = whole + tenths / 10
+    return temperature if tenths <= 9 and lower <= temperature <= upper else None
+
+
+@processor
+def reported_hex_minutes(value: Any, options: list[int]) -> int | None:
+    """Read an unsigned hexadecimal duration, not a countdown."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 2:
+        return None
+    if any(digit not in "0123456789abcdefABCDEF" for digit in value):
+        return None
+    minutes = int(value, 16)
+    return minutes if minutes in options else None
+
+
+@processor
+def gc67r_cycle_setting(value: Any) -> str | None:
+    """Recognize only the cycle states used by the GC67r model."""
+    if not isinstance(value, str):
+        return None
+    return {"30": "Off", "31": "On"}.get(value)
+
+
+@processor
 def multiply(value: Any, factor: float | int) -> float | int:
     """Multiply value by factor."""
     try:
