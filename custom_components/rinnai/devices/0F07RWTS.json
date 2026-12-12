@@ -1,0 +1,92 @@
+{
+    "_comment": "RWTS 厨下净水器。滤芯标签按 App WRO 页面，编号不代表物理顺序。",
+    "name": "Rinnai Water Purifier WRO",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "thirdFilterRemainingLife": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "firstFilterRemainingLife": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "secondFilterRemainingLife": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    100
+                ]
+            }
+        ],
+        "jsTemp": [
+            {
+                "func": "reported_bounded_hex",
+                "args": [
+                    254
+                ]
+            }
+        ],
+        "operationMode": [
+            "wro_reported_mode"
+        ]
+    },
+    "state_mapping": {
+        "cb_filter_life": "thirdFilterRemainingLife",
+        "cf_filter_life": "firstFilterRemainingLife",
+        "ro_filter_life": "secondFilterRemainingLife",
+        "water_temperature": "jsTemp",
+        "work_mode": "operationMode"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "cb_filter_life",
+                "name": "CB 滤芯剩余寿命",
+                "state_attribute": "cb_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "cf_filter_life",
+                "name": "CF 滤芯剩余寿命",
+                "state_attribute": "cf_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "ro_filter_life",
+                "name": "RO 滤芯剩余寿命",
+                "state_attribute": "ro_filter_life",
+                "restore_state": false,
+                "unit_of_measurement": "%"
+            },
+            {
+                "key": "water_temperature",
+                "name": "水温",
+                "state_attribute": "water_temperature",
+                "restore_state": false,
+                "unit_of_measurement": "°C",
+                "device_class": "temperature"
+            },
+            {
+                "key": "work_mode",
+                "name": "工作状态",
+                "state_attribute": "work_mode",
+                "restore_state": false
+            }
+        ]
+    }
+}
