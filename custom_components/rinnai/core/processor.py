@@ -242,6 +242,27 @@ def to_type(value: Any, target_type: str) -> Any:
         pass
     return value
 
+@processor
+def reported_electric_temperature(value: Any, byte_count: int) -> int | None:
+    """Read an electric heater temperature from the first byte of its report."""
+    if (
+        not isinstance(value, str)
+        or len(value) != 2 * byte_count
+        or any(digit not in "0123456789abcdefABCDEF" for digit in value)
+    ):
+        return None
+    temperature = int(value[:2], 16)
+    return temperature if temperature != 0xFF else None
+
+
+@processor
+def reported_electric_on_off(value: Any) -> str | None:
+    """Read only explicit electric heater status values."""
+    if not isinstance(value, str):
+        return None
+    return {"00": "Off", "01": "On"}.get(value)
+
+
 def process_value(value: Any, processor_configs: list[dict[str, Any] | str]) -> Any:
     """
     Process a single value through a chain of processors.
