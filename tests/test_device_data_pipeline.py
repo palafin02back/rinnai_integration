@@ -226,6 +226,51 @@ def test_device_json_payload_flows_through_model_pipeline(
         )
 
 
+@pytest.mark.parametrize(
+    ("wire", "expected"),
+    [
+        ("00", "Off"), ("80", "Normal"), ("00c0", "Boost"),
+        ("A0", "Micro Bubble"), ("90", "Massage"), ("88", "Bath"),
+        ("C8", "Boost Bath"), ("D0", "Boost Massage"), ("A8", "Micro Bubble Bath"),
+        ("E8", "Micro Bubble Bath"), ("FF", None), ("87", None),
+        ("GG", None), ("", None), (128, None), (None, None),
+    ],
+)
+def test_e73_mode_report(model_modules, wire, expected):
+    device = model_modules.RinnaiDevice("e73")
+    device.update_from_api_data({"deviceType": "02720e73"})
+    assert device.config is not None
+    assert device.config.supported_requests == []
+    assert not device.config.schedule_channels
+    assert set(device.config.entities) == {"sensor"}
+    device.update_state({"operationMode": wire})
+    assert device.state.raw_data["operationMode"] == expected
+
+
+@pytest.mark.parametrize(
+    ("wire_temp", "wire_volume", "temp", "volume"),
+    [
+        ("28", "0096", 40, 150), ("0028", "03de", 40, 990),
+        ("3C", "001e", 60, 30), ("23", "01F4", 35, 500),
+        ("2800", "9600", None, None), ("24", "001f", None, None),
+        ("31", "03DF", None, None), ("00", "0000", None, None),
+        ("FF", "FFFF", None, None), ("+28", " 0096", None, None),
+    ],
+)
+def test_e73_reports_full_hex_settings(model_modules, wire_temp, wire_volume, temp, volume):
+    device = model_modules.RinnaiDevice("e73")
+    device.update_from_api_data({"deviceType": "02720E73"})
+    device.update_state({"hotWaterTempSetting": "28", "bathWaterInjectionSetting": "0096"})
+    device.update_state({"operationMode": "88"})
+    assert device.state.raw_data["hotWaterTempSetting"] == 40
+    assert device.state.raw_data["bathWaterInjectionSetting"] == 150
+
+    device.update_state({"hotWaterTempSetting": wire_temp, "bathWaterInjectionSetting": wire_volume})
+    assert device.state.raw_data["hotWaterTempSetting"] == temp
+    assert device.state.raw_data["bathWaterInjectionSetting"] == volume
+    assert device.state.raw_data["operationMode"] == "Bath"
+
+
 def test_g58_issue4_temperature_report(model_modules):
     device = model_modules.RinnaiDevice("g58")
     device.update_from_api_data({"deviceType": "0F060016"})

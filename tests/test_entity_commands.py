@@ -401,6 +401,40 @@ def _e51_water_heater_config() -> dict[str, Any]:
     return json.loads(json.dumps(_e51_config()["entities"]["water_heater"][0]))
 
 
+async def test_e73_sensor_does_not_restore_previous_values(entity_modules):
+    from custom_components.rinnai.core.config_manager import ConfigManager
+    from custom_components.rinnai.core.processor import process_data
+
+    manager = ConfigManager()
+    manager.load_configs(str(RINNAI_ROOT / "devices"))
+    profile = manager.get_config("02720E73")
+    wire = {
+        "operationMode": "88",
+        "hotWaterTempSetting": "28",
+        "bathWaterInjectionSetting": "0096",
+    }
+    coordinator = StubCoordinator({}, profile.state_mapping)
+    sensors = [
+        entity_modules.sensor.RinnaiGenericSensor(coordinator, "e73", cfg)
+        for cfg in profile.entities["sensor"]
+    ]
+    for sensor in sensors:
+        sensor.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="123"))
+        await sensor.async_added_to_hass()
+        sensor.async_get_last_state.assert_not_awaited()
+        assert sensor._attr_native_value is None
+
+    coordinator.state.raw_data.update(process_data(wire, profile.processors))
+    for sensor in sensors:
+        sensor._handle_coordinator_update()
+    assert [sensor._attr_native_value for sensor in sensors] == ["Bath", 40, 150]
+
+    coordinator.state.raw_data.update(process_data(dict.fromkeys(wire, "FFFF"), profile.processors))
+    for sensor in sensors:
+        sensor._handle_coordinator_update()
+        assert sensor._attr_native_value is None
+    assert not coordinator.commands
+
 @pytest.mark.asyncio
 async def test_relative_temperature_increases_one_step(entity_modules: SimpleNamespace) -> None:
     config = _e32_water_heater_config()

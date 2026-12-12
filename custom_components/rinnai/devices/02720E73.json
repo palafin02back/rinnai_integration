@@ -1,0 +1,63 @@
+{
+    "_comment": "RUS-M**E73 系列，只读状态，不提供控制或预约。",
+    "name": "Rinnai Hot Water Heater E73",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "operationMode": [
+            "e73_operation_mode"
+        ],
+        "hotWaterTempSetting": [
+            {
+                "func": "hex_report_choice",
+                "args": [
+                    4,
+                    [35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 55, 60]
+                ]
+            }
+        ],
+        "bathWaterInjectionSetting": [
+            {
+                "func": "hex_report_choice",
+                "args": [
+                    4,
+                    [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 350, 400, 450, 500, 600, 990]
+                ]
+            }
+        ]
+    },
+    "state_mapping": {
+        "operation_mode": "operationMode",
+        "hot_water_temp": "hotWaterTempSetting",
+        "bath_water_volume_setting": "bathWaterInjectionSetting"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "operation_mode",
+                "name": "运行模式",
+                "state_attribute": "operation_mode",
+                "restore_state": false,
+                "entity_category": "diagnostic"
+            },
+            {
+                "key": "hot_water_temp",
+                "name": "热水设定温度",
+                "state_attribute": "hot_water_temp",
+                "restore_state": false,
+                "device_class": "temperature",
+                "unit_of_measurement": "°C"
+            },
+            {
+                "key": "bath_water_volume_setting",
+                "name": "浴缸设定水量",
+                "state_attribute": "bath_water_volume_setting",
+                "restore_state": false,
+                "unit_of_measurement": "L"
+            }
+        ]
+    }
+}
