@@ -1,0 +1,91 @@
+{
+    "_comment": "TFT 商用屏主机的公共只读状态。不拆分子系统、子机，也不提供控制。",
+    "name": "Rinnai Commercial TFT Controller",
+    "features": {
+        "heat_type": "",
+        "energy_data_keys": []
+    },
+    "supported_requests": [],
+    "processors": {
+        "hotWaterOutletWaterTemp": [
+            "tft_reported_temperature"
+        ],
+        "returnWaterTemp": [
+            "tft_reported_temperature"
+        ],
+        "fanState": [
+            "tft_reported_component_state"
+        ],
+        "circulationPumpStateGroup1_1": [
+            "tft_reported_component_state"
+        ],
+        "circulationPumpStateGroup1_2": [
+            "tft_reported_component_state"
+        ],
+        "circulationPumpStateGroup2_1": [
+            "tft_reported_component_state"
+        ],
+        "circulationPumpStateGroup2_2": [
+            "tft_reported_component_state"
+        ]
+    },
+    "state_mapping": {
+        "system_outlet_temperature": "hotWaterOutletWaterTemp",
+        "system_return_temperature": "returnWaterTemp",
+        "fan_state": "fanState",
+        "pump_group_1_1": "circulationPumpStateGroup1_1",
+        "pump_group_1_2": "circulationPumpStateGroup1_2",
+        "pump_group_2_1": "circulationPumpStateGroup2_1",
+        "pump_group_2_2": "circulationPumpStateGroup2_2"
+    },
+    "entities": {
+        "sensor": [
+            {
+                "key": "system_outlet_temperature",
+                "name": "系统出水温度",
+                "state_attribute": "system_outlet_temperature",
+                "restore_state": false,
+                "unit_of_measurement": "°C",
+                "device_class": "temperature"
+            },
+            {
+                "key": "system_return_temperature",
+                "name": "回水温度",
+                "state_attribute": "system_return_temperature",
+                "restore_state": false,
+                "unit_of_measurement": "°C",
+                "device_class": "temperature"
+            },
+            {
+                "key": "fan_state",
+                "name": "风机状态",
+                "state_attribute": "fan_state",
+                "restore_state": false
+            },
+            {
+                "key": "pump_group_1_1",
+                "name": "循环泵 1-1 组状态",
+                "state_attribute": "pump_group_1_1",
+                "restore_state": false
+            },
+            {
+                "key": "pump_group_1_2",
+                "name": "循环泵 1-2 组状态",
+                "state_attribute": "pump_group_1_2",
+                "restore_state": false
+            },
+            {
+                "key": "pump_group_2_1",
+                "name": "循环泵 2-1 组状态",
+                "state_attribute": "pump_group_2_1",
+                "restore_state": false
+            },
+            {
+                "key": "pump_group_2_2",
+                "name": "循环泵 2-2 组状态",
+                "state_attribute": "pump_group_2_2",
+                "restore_state": false
+            }
+        ]
+    }
+}

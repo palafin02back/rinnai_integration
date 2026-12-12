@@ -17,6 +17,26 @@ def processor(func, name: str = None):
     return func
 
 @processor
+def tft_reported_temperature(value: Any) -> float | None:
+    """Read TFT signed hex text in tenths, with the App's display limits."""
+    if not isinstance(value, str):
+        return None
+    digits = value.removeprefix("-")
+    if not 1 <= len(digits) <= 8 or any(c not in "0123456789abcdefABCDEF" for c in digits):
+        return None
+    temperature = int(value, 16) / 10
+    return temperature if -20 <= temperature <= 110 else None
+
+
+@processor
+def tft_reported_component_state(value: Any) -> str | None:
+    """Read explicit fan or group pump telemetry."""
+    if not isinstance(value, str):
+        return None
+    return {"00": "Off", "01": "On"}.get(value)
+
+
+@processor
 def hex_to_int(value: Any, *args) -> int:
     """Convert hex string to integer."""
     if isinstance(value, int):
