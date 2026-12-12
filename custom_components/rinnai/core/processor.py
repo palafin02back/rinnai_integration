@@ -307,6 +307,13 @@ def process_value(value: Any, processor_configs: list[dict[str, Any] | str]) -> 
             
     return result
 
+@processor
+def wdispenser_measured_temperature(value: Any) -> int | None:
+    """Read the dispenser's tenths-of-a-degree value as the App displays it."""
+    number = reported_bounded_hex(value, 2549)
+    return number // 10 if number is not None else None
+
+
 def process_data(raw_data: dict[str, Any], config_processors: dict[str, list[Any]]) -> dict[str, Any]:
     """Process raw data dictionary based on configuration."""
     processed_data = {}
