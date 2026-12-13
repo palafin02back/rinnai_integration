@@ -2,6 +2,7 @@
     "_comment": "RB-2RLH1L/(B) 系列的只读燃烧上报，不作为安全检测或控制。",
     "name": "Rinnai Cooker ZJ",
     "features": {
+        "live_state_fields": ["lBurningState", "rBurningState"],
         "heat_type": "",
         "energy_data_keys": []
     },

@@ -201,7 +201,12 @@ class RinnaiCoordinator(DataUpdateCoordinator):
 
         # Handle JA3 online/offline notification from sys/ topic
         if "_online" in data:
-            self._devices[device_id].online = data["_online"]
+            device = self._devices[device_id]
+            device.online = data["_online"]
+            if not device.online and device.config:
+                live_fields = device.config.features.get("live_state_fields", ())
+                if live_fields:
+                    device.update_state(dict.fromkeys(live_fields))
             _LOGGER.info(
                 "Device %s online status updated to: %s", device_id, data["_online"]
             )

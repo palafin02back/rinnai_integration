@@ -3,7 +3,7 @@
   "features": {"heat_type": null},
   "supported_requests": [],
   "processors": {
-    "hotWaterTempSetting": [{"func": "hex_byte_temperature", "args": [255]}]
+    "hotWaterTempSetting": ["hex_byte_temperature"]
   },
   "state_mapping": {"hot_water_temp": "hotWaterTempSetting"},
   "entities": {

@@ -2,6 +2,7 @@
     "_comment": "TFT 商用屏主机的公共只读状态。不拆分子系统、子机，也不提供控制。",
     "name": "Rinnai Commercial TFT Controller",
     "features": {
+        "live_state_fields": ["hotWaterOutletWaterTemp", "returnWaterTemp", "fanState", "circulationPumpStateGroup1_1", "circulationPumpStateGroup1_2", "circulationPumpStateGroup2_1", "circulationPumpStateGroup2_2"],
         "heat_type": "",
         "energy_data_keys": []
     },

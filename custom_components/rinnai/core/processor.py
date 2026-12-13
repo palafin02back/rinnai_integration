@@ -88,7 +88,8 @@ def hex4_whole_temperature(value: Any, *args) -> int | None:
         return None
     if any(char not in "0123456789abcdefABCDEF" for char in value):
         return None
-    return int(value[:2], 16)
+    degrees = int(value[:2], 16)
+    return degrees if 1 <= degrees <= 100 else None
 
 
 @processor
@@ -144,20 +145,20 @@ def e73_operation_mode(value: Any) -> str | None:
 
 
 @processor
-def hex_byte_temperature(value: Any, unknown_byte: int | None = None) -> int | None:
+def hex_byte_temperature(value: Any) -> int | None:
     """Decode a single hexadecimal temperature byte without a zero fallback."""
     if not isinstance(value, str) or len(value) != 2:
         return None
     if any(char not in "0123456789abcdefABCDEF" for char in value):
         return None
     number = int(value, 16)
-    return None if number == unknown_byte else number
+    return number if 1 <= number <= 100 else None
 
 
 @processor
 def hex_byte_choice(value: Any, choices: dict[str, str]) -> str | None:
     """Expose only configured state bytes; never treat an unknown value as off."""
-    if hex_byte_temperature(value) is None:
+    if not isinstance(value, str):
         return None
     return choices.get(value.upper())
 
@@ -285,7 +286,7 @@ def to_type(value: Any, target_type: str) -> Any:
     return value
 
 @processor
-def reported_electric_temperature(value: Any, byte_count: int) -> int | None:
+def reported_electric_temperature(value: Any, byte_count: int, minimum: int = 0) -> int | None:
     """Read an electric heater temperature from the first byte of its report."""
     if (
         not isinstance(value, str)
@@ -294,7 +295,7 @@ def reported_electric_temperature(value: Any, byte_count: int) -> int | None:
     ):
         return None
     temperature = int(value[:2], 16)
-    return temperature if temperature != 0xFF else None
+    return temperature if minimum <= temperature <= 100 else None
 
 
 @processor
@@ -338,7 +339,7 @@ def process_value(value: Any, processor_configs: list[dict[str, Any] | str]) -> 
 @processor
 def wdispenser_measured_temperature(value: Any) -> int | None:
     """Read the dispenser's tenths-of-a-degree value as the App displays it."""
-    number = reported_bounded_hex(value, 2549)
+    number = reported_bounded_hex(value, 1000)
     return number // 10 if number is not None else None
 
 
@@ -361,7 +362,7 @@ def process_data(raw_data: dict[str, Any], config_processors: dict[str, list[Any
 
 
 @processor
-def reported_bounded_hex(value: Any, upper: int) -> int | None:
+def reported_bounded_hex(value: Any, upper: int, lower: int = 0) -> int | None:
     """Decode an unsigned hex report without substituting a default."""
     if (
         not isinstance(value, str)
@@ -370,4 +371,4 @@ def reported_bounded_hex(value: Any, upper: int) -> int | None:
     ):
         return None
     number = int(value, 16)
-    return number if number <= upper else None
+    return number if lower <= number <= upper else None

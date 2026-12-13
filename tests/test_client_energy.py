@@ -185,6 +185,7 @@ async def _ready_client(env: SimpleNamespace, config=None):
         DEVICE_ID: _device_config(env) if config is None else config
     }
     client.device_states = {DEVICE_ID: {}}
+    client._live_revisions = {}
     client._state_callbacks = {}
     client._mqtt_subscriptions = {}
     await client._setup_mqtt_for_device(DEVICE_ID)
@@ -442,3 +443,37 @@ def test_experimental_meter_defaults_and_zero_reset(entity_modules, model):
         coordinator.state.raw_data[mapping[key]] = 0
         enabled._update_attributes()
         assert enabled._attr_native_value == 0
+
+@pytest.mark.asyncio
+async def test_reconnect_requires_fresh_live_fields(client_env):
+    from unittest.mock import AsyncMock
+
+    profile = _device_config(client_env)
+    profile.features["live_state_fields"] = ["left", "right"]
+    client, mqtt = await _ready_client(client_env, profile)
+    sys_topic = INFO_TOPIC.replace("/inf/", "/sys/")
+
+    def push(**fields):
+        _deliver(mqtt, INFO_TOPIC, {"code": "FFFF", "enl": [
+            {"id": key, "data": value} for key, value in fields.items()
+        ]})
+
+    push(left="01", right="01", setting="28")
+
+    async def delayed_snapshot(*args, **kwargs):
+        _deliver(mqtt, sys_topic, {"ptn": "JA3", "online": "0"})
+        _deliver(mqtt, sys_topic, {"ptn": "JA3", "online": "01"})
+        assert client.device_states[DEVICE_ID]["left"] is None
+        assert client.device_states[DEVICE_ID]["right"] is None
+        assert client.device_states[DEVICE_ID]["setting"] == "28"
+        push(right="00")
+        return {"success": True, "data": {"left": "01", "right": "01"}}
+
+    client._authenticated_request = delayed_snapshot
+    assert await client.fetch_device_state(DEVICE_ID)
+    assert client.device_states[DEVICE_ID]["left"] is None
+    assert client.device_states[DEVICE_ID]["right"] == "00"
+
+    client._authenticated_request = AsyncMock(return_value={"success": True, "data": {"left": "00"}})
+    assert await client.fetch_device_state(DEVICE_ID)
+    assert client.device_states[DEVICE_ID]["left"] == "00"

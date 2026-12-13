@@ -2,6 +2,7 @@
     "_comment": "DSG60-E16PN 系列，只读状态，不提供控制或预约。",
     "name": "Rinnai Electric Water Heater E16",
     "features": {
+        "live_state_fields": ["hotWaterOutletWaterTemp", "power", "hotWaterWarmStatus"],
         "heat_type": "",
         "energy_data_keys": []
     },
@@ -11,7 +12,8 @@
             {
                 "func": "reported_electric_temperature",
                 "args": [
-                    3
+                    3,
+                    1
                 ]
             }
         ],
