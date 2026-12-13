@@ -412,6 +412,7 @@ async def test_e73_sensor_does_not_restore_previous_values(entity_modules):
         "operationMode": "88",
         "hotWaterTempSetting": "28",
         "bathWaterInjectionSetting": "0096",
+        "waterInjectionStatus": "2",
     }
     coordinator = StubCoordinator({}, profile.state_mapping)
     sensors = [
@@ -427,7 +428,7 @@ async def test_e73_sensor_does_not_restore_previous_values(entity_modules):
     coordinator.state.raw_data.update(process_data(wire, profile.processors))
     for sensor in sensors:
         sensor._handle_coordinator_update()
-    assert [sensor._attr_native_value for sensor in sensors] == ["Bath", 40, 150]
+    assert [sensor._attr_native_value for sensor in sensors] == ["Bath", 40, 150, "Filling"]
 
     coordinator.state.raw_data.update(process_data(dict.fromkeys(wire, "FFFF"), profile.processors))
     for sensor in sensors:
@@ -1726,3 +1727,69 @@ async def test_legacy_cumulative_sensor_still_restores_on_initial_zero(entity_mo
     entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="68"))
     await entity.async_added_to_hass()
     assert entity.native_value == 68
+
+
+@pytest.mark.parametrize("model", ["02720E32", "0272000D", "02720022", "0F060002", "0F060016"])
+async def test_unrepresentable_water_targets_never_send_or_update(entity_modules, model):
+    profile = json.loads((RINNAI_ROOT / "devices" / f"{model}.json").read_text())
+    config = profile["entities"]["water_heater"][0]
+    coordinator = StubCoordinator(
+        {"hotWaterTempSetting": 40, "operationMode": "E0"}, profile["state_mapping"]
+    )
+    entity = entity_modules.water_heater.RinnaiWaterHeaterEntity(coordinator, "dev1", config)
+    previous_target = entity._attr_target_temperature
+    for value in (41.5, 47.9, 60.1, float("nan"), float("inf"), True, "bad"):
+        await entity.async_set_temperature(temperature=value)
+    assert coordinator.commands == []
+    assert coordinator.refresh_count == 0
+    assert entity._attr_target_temperature == previous_target
+    assert not getattr(entity, "_write_count", 0)
+
+
+async def test_e89_does_not_send_or_round_across_low_temperature_gap(entity_modules):
+    profile = json.loads((RINNAI_ROOT / "devices/02720022.json").read_text())
+    coordinator = StubCoordinator({"hotWaterTempSetting": 40}, profile["state_mapping"])
+    entity = entity_modules.water_heater.RinnaiWaterHeaterEntity(
+        coordinator, "dev1", profile["entities"]["water_heater"][0]
+    )
+    for value in (31, 32.5, 33, 34, 34.5, 48.5, 66):
+        await entity.async_set_temperature(temperature=value)
+    assert coordinator.commands == []
+    assert entity._attr_target_temperature == 40
+
+    for value in (32, 35, 40.0, 48, 49, 65):
+        await entity.async_set_temperature(temperature=value)
+        assert coordinator.commands.pop() == {"hotWaterTempSetting": f"{int(value):02X}00"}
+        assert entity._attr_target_temperature == value
+
+
+@pytest.mark.parametrize("model", ["0272001C", "02720024", "02720022"])
+async def test_cycle_duration_reports_only_supported_settings(entity_modules, model):
+    from custom_components.rinnai.core.config_manager import ConfigManager
+    from custom_components.rinnai.core.processor import process_data
+
+    manager = ConfigManager()
+    manager.load_configs(str(RINNAI_ROOT / "devices"))
+    profile = manager.get_config(model)
+    key = "temporary_cycle_insulation_time"
+    config = next(sensor for sensor in profile.entities["sensor"] if sensor["key"] == key)
+    coordinator = StubCoordinator({}, profile.state_mapping)
+    entity = entity_modules.sensor.RinnaiGenericSensor(coordinator, "dev1", config)
+    entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="60"))
+    await entity.async_added_to_hass()
+    entity.async_get_last_state.assert_not_awaited()
+    assert entity._attr_native_value is None
+    assert entity.entity_description.native_unit_of_measurement == "min"
+
+    def report(wire):
+        raw = {"temporaryCycleInsulationTime": wire}
+        coordinator.state.raw_data.update(process_data(raw, profile.processors))
+        entity._handle_coordinator_update()
+        return entity._attr_native_value
+
+    for minutes in range(30, 241, 30):
+        assert report(f"{minutes:02x}") == minutes
+    for invalid in ("00", "1F", "FF", "001E", " 1E", "GG", 30, None):
+        assert report(invalid) is None
+    assert report("1E") == 30
+    assert coordinator.commands == []

@@ -464,3 +464,20 @@ def test_ot629_only_exposes_known_water_setpoint(model_modules, raw, expected):
     assert device.state.raw_data["hotWaterTempSetting"] == 42
     device.update_state({"hotWaterTempSetting": raw})
     assert device.state.raw_data["hotWaterTempSetting"] == expected
+
+
+@pytest.mark.parametrize(("wire", "expected"), [
+    ("0", "Setup"), ("1", "Waiting for Tap"), ("2", "Filling"),
+    ("3", "Awaiting Confirmation"), ("4", "Preparing Intermittent Fill"),
+    ("5", "Intermittent Filling"), ("6", None), ("02", None), (" 2", None),
+    ("FF", None), ("", None), (2, None), (False, None), (None, None),
+])
+def test_e73_bath_stage_is_a_direct_live_report(model_modules, wire, expected):
+    device = model_modules.RinnaiDevice("e73")
+    device.update_from_api_data({"deviceType": "02720E73"})
+    assert "waterInjectionStatus" in device.config.features["live_state_fields"]
+    device.update_state({"waterInjectionStatus": "1"})
+    device.update_state({"operationMode": "88", "bathWaterInjectionSetting": "0096"})
+    assert device.state.raw_data["waterInjectionStatus"] == "Waiting for Tap"
+    device.update_state({"waterInjectionStatus": wire})
+    assert device.state.raw_data["waterInjectionStatus"] == expected

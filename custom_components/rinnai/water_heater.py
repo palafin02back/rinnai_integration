@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .coordinator import RinnaiCoordinator
-from .core.command import encode_temperature
+from .core.command import encode_temperature, is_supported_temperature
 from .entity import RinnaiEntity
 from .relative_temperature import (
     async_set_relative_temperature,
@@ -179,10 +179,13 @@ class RinnaiWaterHeaterEntity(RinnaiEntity, WaterHeaterEntity):
         if temperature is None:
             return
 
-        temperature = int(temperature)
-        if temperature < self.min_temp or temperature > self.max_temp:
+        if not is_supported_temperature(
+            temperature, self.min_temp, self.max_temp,
+            self._attr_target_temperature_step,
+            self._entity_config.get("temperature_choices"),
+        ):
             _LOGGER.warning(
-                "Device %s: temperature %s°C out of range [%s, %s]",
+                "Device %s: unsupported temperature %s°C (range [%s, %s])",
                 self._device_id, temperature, self.min_temp, self.max_temp,
             )
             return
@@ -196,7 +199,9 @@ class RinnaiWaterHeaterEntity(RinnaiEntity, WaterHeaterEntity):
                 raise ValueError("C66L hot-water setpoints above 50°C are 55°C and 60°C")
 
         if self._relative_temperature_control:
-            await self._async_set_relative_temperature(temperature)
+            # Relative control only understands whole-degree targets.
+            if temperature == int(temperature):
+                await self._async_set_relative_temperature(int(temperature))
             return
 
         try:

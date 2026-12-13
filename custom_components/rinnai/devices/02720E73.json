@@ -2,12 +2,25 @@
     "_comment": "RUS-M**E73 系列，只读状态，不提供控制或预约。",
     "name": "Rinnai Hot Water Heater E73",
     "features": {
-        "live_state_fields": ["operationMode"],
+        "live_state_fields": ["operationMode", "waterInjectionStatus"],
         "heat_type": "",
         "energy_data_keys": []
     },
     "supported_requests": [],
     "processors": {
+        "waterInjectionStatus": [
+            {
+                "func": "hex_byte_choice",
+                "args": [{
+                    "0": "Setup",
+                    "1": "Waiting for Tap",
+                    "2": "Filling",
+                    "3": "Awaiting Confirmation",
+                    "4": "Preparing Intermittent Fill",
+                    "5": "Intermittent Filling"
+                }]
+            }
+        ],
         "operationMode": [
             "e73_operation_mode"
         ],
@@ -31,6 +44,7 @@
         ]
     },
     "state_mapping": {
+        "bath_fill_stage": "waterInjectionStatus",
         "operation_mode": "operationMode",
         "hot_water_temp": "hotWaterTempSetting",
         "bath_water_volume_setting": "bathWaterInjectionSetting"
@@ -58,6 +72,12 @@
                 "state_attribute": "bath_water_volume_setting",
                 "restore_state": false,
                 "unit_of_measurement": "L"
+            },
+            {
+                "key": "bath_fill_stage",
+                "name": "浴缸注水阶段",
+                "state_attribute": "bath_fill_stage",
+                "restore_state": false
             }
         ]
     }
