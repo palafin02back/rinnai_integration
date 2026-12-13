@@ -2,6 +2,7 @@
     "_comment": "REB 进口系列（GBoiler）：仅提供有报告支持的只读状态，见 issue #18。",
     "name": "Rinnai REB GBoiler",
     "features": {
+        "live_state_fields": ["operationMode", "burningStateCH", "burningStateDHW"],
         "heat_type": "",
         "energy_data_keys": []
     },

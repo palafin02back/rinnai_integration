@@ -2,6 +2,7 @@
     "_comment": "RWTS 商用饮水机。只读设备报文，不创建控制、写温度或预约。",
     "name": "Rinnai Water Dispenser",
     "features": {
+        "live_state_fields": ["hotWaterTempOperate", "csTds"],
         "heat_type": "",
         "energy_data_keys": [],
         "state_aliases": {
@@ -53,7 +54,8 @@
             {
                 "func": "reported_bounded_hex",
                 "args": [
-                    254
+                    100,
+                    1
                 ]
             }
         ],

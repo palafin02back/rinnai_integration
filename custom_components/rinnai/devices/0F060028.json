@@ -1,6 +1,7 @@
 {
   "name": "Rinnai Boiler C35",
   "features": {
+    "live_state_fields": ["burningState", "waterFlowState"],
     "heat_type": "0"
   },
   "supported_requests": [],

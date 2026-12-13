@@ -67,6 +67,9 @@ class RinnaiClient:
         self.device_states: dict[str, dict[str, Any]] = {}
         self._device_configs: dict[str, Any] = {}
 
+        # Per-field revisions preserve newer MQTT reports during HTTP refreshes.
+        self._live_revisions: dict[str, dict[str, int]] = {}
+
         # Callbacks
         self._state_callbacks: dict[str, list[Callable[[dict[str, Any]], None]]] = {}
 
@@ -282,6 +285,12 @@ class RinnaiClient:
     async def fetch_device_state(self, device_id: str) -> bool:
         """Fetch the state of a device via HTTP API."""
         try:
+            config = self._device_configs.get(device_id)
+            live_fields = config.features.get("live_state_fields", ()) if config else ()
+            if live_fields:
+                revisions = self._live_revisions.setdefault(device_id, {})
+                started_at = revisions.copy()
+                started_offline = self.device_states.get(device_id, {}).get("_online") is False
             url = f"{BASE_URL}{API_DEFINITIONS['device_state']['url']}"
             resp_json = await self._authenticated_request(
                 "GET", url, params={"deviceId": device_id}
@@ -300,11 +309,16 @@ class RinnaiClient:
             state = resp_json.get("data")
             if not isinstance(state, dict):
                 return False
-            config = self._device_configs.get(device_id)
             keys = config.features.get("energy_data_keys", []) if config else []
             cached = self.device_states.get(device_id, {})
             snapshot = {key: cached[key] for key in keys if key in cached}
             snapshot.update(self._validated_state(self._canonical_state(state, config), keys))
+            if live_fields:
+                if "_online" in cached:
+                    snapshot["_online"] = cached["_online"]
+                for field in live_fields:
+                    if started_offline or cached.get("_online") is False or revisions.get(field) != started_at.get(field):
+                        snapshot[field] = cached.get(field)
             self.device_states[device_id] = snapshot
             return True
 
@@ -528,7 +542,19 @@ class RinnaiClient:
                     changes["byteStr"] = state_data[reservation_key]
                     break
 
-        self.device_states.setdefault(device_id, {}).update(changes)
+        cached = self.device_states.setdefault(device_id, {})
+        live_fields = config.features.get("live_state_fields", ()) if config else ()
+        if live_fields:
+            if changes.get("_online") is False:
+                changes.update(dict.fromkeys(live_fields))
+            elif "_online" not in changes:
+                # A device report also brings it back online without a sys frame.
+                cached["_online"] = True
+            revisions = self._live_revisions.setdefault(device_id, {})
+            for field in live_fields:
+                if field in changes:
+                    revisions[field] = revisions.get(field, 0) + 1
+        cached.update(changes)
         # An online event applies only to the sys/ frame that carried it.
         if device_id in self._state_callbacks:
             for callback_func in self._state_callbacks[device_id]:

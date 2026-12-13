@@ -2,6 +2,7 @@
     "_comment": "RWTS 厨下净水器。滤芯标签按 App WRO 页面，编号不代表物理顺序。",
     "name": "Rinnai Water Purifier WRO",
     "features": {
+        "live_state_fields": ["jsTemp", "operationMode"],
         "heat_type": "",
         "energy_data_keys": []
     },
@@ -35,7 +36,7 @@
             {
                 "func": "reported_bounded_hex",
                 "args": [
-                    254
+                    100
                 ]
             }
         ],
