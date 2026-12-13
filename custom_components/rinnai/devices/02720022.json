@@ -26,6 +26,9 @@
         "msb_first": true
     },
     "processors": {
+        "temporaryCycleInsulationTime": [
+            {"func": "reported_hex_minutes", "args": [[30, 60, 90, 120, 150, 180, 210, 240]]}
+        ],
         "hotWaterTempSetting": [
             "hex_fraction_to_float"
         ],
@@ -40,6 +43,7 @@
         ]
     },
     "state_mapping": {
+        "temporary_cycle_insulation_time": "temporaryCycleInsulationTime",
         "hot_water_temp": "hotWaterTempSetting",
         "operation_mode": "operationMode",
         "burning_state": "burningState",
@@ -63,6 +67,7 @@
                 "min_temp": 32,
                 "max_temp": 65,
                 "step": 1,
+                "temperature_choices": [32, {"min": 35, "max": 65, "step": 1}],
                 "command_topic": "hotWaterTempSetting",
                 "temp_format": "hex4",
                 "state_attribute": "hot_water_temp",
@@ -70,6 +75,14 @@
             }
         ],
         "sensor": [
+            {
+                "key": "temporary_cycle_insulation_time",
+                "name": "临时循环保温设定时长",
+                "state_attribute": "temporary_cycle_insulation_time",
+                "restore_state": false,
+                "device_class": "duration",
+                "unit_of_measurement": "min"
+            },
             {
                 "key": "today_water_consumption",
                 "name": "今日用水量",

@@ -51,7 +51,7 @@ async def test_live_state_after_reconnect(client_env, monkeypatch, device_type):
     # Pick valid reports through the actual processors configured for each field.
     from custom_components.rinnai.core.processor import process_value
 
-    samples = ("01", "31", "43ABCD", "AA", "0190", "00", "80")
+    samples = ("01", "31", "43ABCD", "AA", "0190", "00", "80", "2")
     payload = {
         key: next(sample for sample in samples if process_value(sample, device.config.processors[key]) is not None)
         for key in fields
@@ -64,6 +64,8 @@ async def test_live_state_after_reconnect(client_env, monkeypatch, device_type):
     assert device.online
     assert all(device.state.raw_data[key] is None for key in fields)
     coordinator._process_device_states()
+    assert all(device.state.raw_data[key] is None for key in fields)
+    push({fields[-1]: "invalid"})
     assert all(device.state.raw_data[key] is None for key in fields)
     push({fields[-1]: payload[fields[-1]]})
     assert device.state.raw_data[fields[-1]] is not None

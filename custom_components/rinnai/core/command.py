@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 from collections.abc import Callable, Iterable
 from typing import Any, Mapping
@@ -13,6 +13,45 @@ def encode_mqtt_value(value: Any) -> str:
     """Encode an ENL value using the mobile app's wire format."""
     encoded = str(value)
     return encoded.zfill(2) if len(encoded) == 1 else encoded
+
+
+def is_supported_temperature(
+    value: int | float,
+    minimum: int | float,
+    maximum: int | float,
+    step: int | float,
+    choices: list[int | float | dict[str, int | float]] | None = None,
+) -> bool:
+    """Intersect the live HA range and step with optional points or stepped bands.
+
+    A band starts its own grid at its minimum. Neither bands nor individual
+    points can enable values outside the entity's advertised grid.
+    """
+    if type(value) not in (int, float):
+        return False
+    target = Decimal(str(value))
+
+    def on_grid(low: int | float, high: int | float, stride: int | float) -> bool:
+        start, end, delta = (Decimal(str(n)) for n in (low, high, stride))
+        return (
+            start <= target <= end
+            and delta > 0
+            and (target - start) % delta == 0
+        )
+
+    try:
+        if not target.is_finite() or not on_grid(minimum, maximum, step):
+            return False
+        if choices is None:
+            return True
+        return any(
+            on_grid(item["min"], item["max"], item["step"])
+            if isinstance(item, dict)
+            else target == Decimal(str(item))
+            for item in choices
+        )
+    except (InvalidOperation, KeyError, TypeError):
+        return False
 
 
 def encode_temperature(value: int | float, temp_format: str = "hex2") -> str:

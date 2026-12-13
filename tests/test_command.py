@@ -19,6 +19,7 @@ from command import (  # noqa: E402
     encode_combined_temperature,
     encode_temperature,
     encode_time_hex_pair,
+    is_supported_temperature,
 )
 
 
@@ -169,3 +170,20 @@ def test_softener_regeneration_time_encoding(value: str, expected: str) -> None:
 def test_softener_regeneration_time_rejects_invalid_values(value: str) -> None:
     with pytest.raises(ValueError):
         encode_time_hex_pair(value)
+
+
+def test_temperature_grid_is_exact_and_cannot_be_widened_by_choices():
+    bands = [32, {"min": 35, "max": 48, "step": 0.5}, {"min": 49, "max": 65, "step": 1}]
+    for value in (32, 35, 35.5, 47.5, 48, 49, 65):
+        assert is_supported_temperature(value, 32, 65, 0.5, bands)
+    for value in (32.5, 33, 34.5, 35.25, 48.5, 49.5, 65.5):
+        assert not is_supported_temperature(value, 32, 65, 0.5, bands)
+    assert not is_supported_temperature(35.5, 32, 65, 1, bands)
+    assert not is_supported_temperature(32, 35, 60, 1, bands)
+    assert not is_supported_temperature(65, 35, 60, 1, bands)
+    assert is_supported_temperature(40.3, 35, 60, 0.1)
+    assert not is_supported_temperature(40.300000000000004, 35, 60, 0.1)
+    assert is_supported_temperature(55, 35, 60, 1, [50, 55, 60])
+    assert not is_supported_temperature(54, 35, 60, 1, [50, 55, 60])
+    assert not is_supported_temperature(40, 35, 60, 1, [])
+    assert not is_supported_temperature(40, 35, 60, 0)
