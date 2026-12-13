@@ -65,6 +65,8 @@ class RinnaiDevice:
 
     temperature_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
     schedule_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+    # While a two-stage save is unresolved, never rebase edits on an older slot table.
+    pending_schedules: dict[str, str] = field(default_factory=dict, repr=False)
 
     def update_from_api_data(self, api_data: dict[str, Any]) -> None:
         """Update device from API data."""

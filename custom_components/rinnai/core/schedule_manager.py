@@ -84,10 +84,13 @@ class RinnaiScheduleManager:
             length_char = self.bytes_per_mode * 2
             
             mode_hex = hex_str[start_char : start_char + length_char]
-            active_hours = decode_schedule_bitmap(self._bitmap_order(mode_hex))
-            return format_schedule_string(active_hours)
+            return self.format_bitmap(mode_hex)
         except ValueError:
             return None
+
+    def format_bitmap(self, bitmap: str) -> str:
+        """Display an already validated device bitmap in this channel's bit order."""
+        return format_schedule_string(decode_schedule_bitmap(self._bitmap_order(bitmap)))
 
     def update_status(self, hex_str: str, is_on: bool) -> str | None:
         """Update status in hex string."""

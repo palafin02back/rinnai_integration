@@ -491,6 +491,10 @@ class RinnaiClient:
             state_key = channel.get("state_key", response_key)
             if response_key in response:
                 mapped[state_key] = response[response_key]
+        # A split save needs the named channel, not an unrelated byteStr
+        # returned alongside a missing or failed channel.
+        if any(channel.get("active_bitmap_key") for channel in channels.values()):
+            return mapped or None
         return mapped or response
 
     async def save_schedule_hour(

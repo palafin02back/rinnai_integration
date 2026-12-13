@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .core.client import RinnaiClient
 from .core.command import RinnaiCommand
+from .core.schedule_manager import RinnaiScheduleManager
 from .const import DOMAIN
 from .models.device import RinnaiDevice, RinnaiDeviceState
 from .core.entity_utils import get_state_value
@@ -264,6 +265,42 @@ class RinnaiCoordinator(DataUpdateCoordinator):
         self._process_device_states()
         self.async_set_updated_data(self.data)
         return True
+
+    async def async_read_bitmap_schedule(
+        self, device_id: str, channel_name: str, manager: RinnaiScheduleManager
+    ) -> str:
+        """Read a complete slot table under the device schedule lock, never a cached fallback."""
+        device = self._devices[device_id]
+        channel = device.config.schedule_channels[channel_name]
+        key = channel["state_key"]
+        expected = device.pending_schedules.get(channel_name)
+        response = await self.client.get_schedule_info(device_id, schedule_channel=channel_name)
+        table = response.get(key) if isinstance(response, dict) else None
+        if (
+            not manager.validate_hex(table)
+            or len(table) != manager.total_length
+            or table[2 * manager.status_byte_index:2 * manager.status_byte_index + 2] not in ("00", "01")
+            or manager.parse_mode_index(table) not in range(1, manager.mode_count + 1)
+            or (expected and table.upper() != expected.upper())
+        ):
+            table = None
+
+        # A later no-fetch coordinator refresh or unrelated MQTT report must
+        # not replay the old table over a successful readback or invalidation.
+        cached = self.client.device_states.get(device_id)
+        if cached is not None:
+            cached[key] = table
+        device.update_state({key: table})
+        self.async_set_updated_data(self.data)
+        if table is None:
+            if expected:
+                raise HomeAssistantError(
+                    "Schedule save accepted, but the saved schedule could not be confirmed. "
+                    "No device command sent. Retry after the server updates. If another app "
+                    "changed the schedule, verify it there and reload this integration."
+                )
+            raise HomeAssistantError("Could not read a valid schedule. No changes made.")
+        return table
 
     async def async_refresh_schedule(
         self, device_id: str, schedule_channel: str | None = None

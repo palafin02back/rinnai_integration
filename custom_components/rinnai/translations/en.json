@@ -1,4 +1,9 @@
 {
+    "exceptions": {
+        "unsupported_temperature": {"message": "{temperature} °C is not supported. Choose {minimum}–{maximum} °C in steps of {step} °C."},
+        "unsupported_temperature_choices": {"message": "{temperature} °C is not a supported setpoint. Allowed: {choices} °C (step {step} °C)."},
+        "unsupported_temperature_dynamic_choices": {"message": "{temperature} °C is not a supported setpoint in the current device range."}
+    },
     "config": {
         "abort": {
             "already_configured": "Device is already configured"

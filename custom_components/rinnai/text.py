@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.components.text import TextEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -95,7 +96,7 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
         raw_hex = self.get_state_value(self._state_attribute)
         schedule_str = self.schedule_manager.parse_schedule(raw_hex, self._mode_index)
         
-        if schedule_str:
+        if schedule_str or self.active_bitmap_key:
             self._attr_native_value = schedule_str
 
     async def async_set_value(self, value: str) -> None:
@@ -133,15 +134,17 @@ class RinnaiGenericText(RinnaiEntity, TextEntity):
         if not self.schedule_manager or not self._state_attribute:
             return
 
-        raw_hex = self.get_state_value(self._state_attribute)
+        raw_hex = await self.schedule_for_edit()
         new_hex = self.schedule_manager.update_schedule_data(raw_hex, self._mode_index, value)
         
         if not new_hex:
+            if self.active_bitmap_key:
+                raise HomeAssistantError("Invalid schedule hours. No changes made.")
             return
-            
+
         if await self.save_selected_schedule(new_hex, self._mode_index):
-            await self.coordinator.async_refresh_schedule(
-                self._device_id, schedule_channel=self.schedule_channel
-            )
-            self._attr_native_value = value
+            if self.active_bitmap_key:
+                self._update_schedule_data()
+            else:
+                self._attr_native_value = value
             self.async_write_ha_state()

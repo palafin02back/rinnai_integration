@@ -5,6 +5,7 @@ import logging
 import re
 from typing import Any
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import Entity
 
@@ -92,25 +93,60 @@ class RinnaiEntity(CoordinatorEntity, Entity):
         """Return the schedule channel selected by this entity."""
         return self._entity_config.get("schedule_channel")
 
-    async def save_selected_schedule(self, schedule: str, mode: int) -> bool:
-        """Store the selected slot and sync its device bitmap where required."""
-        channels = self._device.config.schedule_channels
-        key = channels.get(self.schedule_channel, {}).get("active_bitmap_key")
+    @property
+    def active_bitmap_key(self) -> str | None:
+        """Only some channels store the selected device bitmap separately."""
+        if not self.schedule_channel:
+            return None
+        channel = self._device.config.schedule_channels.get(self.schedule_channel, {})
+        return channel.get("active_bitmap_key")
+
+    async def schedule_for_edit(self) -> str | None:
+        """Use a fresh table for split HTTP/MQTT schedules under the shared lock."""
+        if not self.active_bitmap_key:
+            return self.get_state_value(self._entity_config["state_attribute"])
+        return await self.coordinator.async_read_bitmap_schedule(
+            self._device_id, self.schedule_channel, self.schedule_manager
+        )
+
+    async def save_selected_schedule(self, schedule: str, mode: int | None) -> bool:
+        """Save a table; only a mode/slot edit may also sync a device bitmap."""
+        key = self.active_bitmap_key
         manager = self.schedule_manager
-        if key:
+        if key and mode is not None:
             schedule = manager.update_mode_index(schedule, mode)
             if not schedule:
-                return False
+                raise HomeAssistantError("Invalid schedule mode. No changes made.")
         if not await self.coordinator.client.save_schedule_hour(
             self._device_id, schedule, schedule_channel=self.schedule_channel
         ):
+            if key:
+                raise HomeAssistantError("Schedule save failed. No device command sent.")
             return False
-        if key:
+        if not key:
+            await self.coordinator.async_refresh_schedule(
+                self._device_id, schedule_channel=self.schedule_channel
+            )
+            return True
+
+        # A successful save is not a device acknowledgement. Confirm the
+        # complete table first; keep the guard on any partial failure.
+        pending = self._device.pending_schedules
+        pending[self.schedule_channel] = schedule
+        await self.schedule_for_edit()
+        if mode is not None:
             start = 2 * (manager.data_start_byte_index + (mode - 1) * manager.bytes_per_mode)
             bitmap = schedule[start:start + 2 * manager.bytes_per_mode]
             if bitmap.upper() != str(self.get_state_value(key)).upper():
-                if not await self.coordinator.async_send_command(self._device_id, {key: bitmap}):
-                    raise ValueError("Schedule saved, but the device bitmap could not be updated")
+                command = RinnaiCommand.stateless({key: bitmap})
+                error = "Schedule saved, but the device schedule could not be synchronized."
+                try:
+                    sent = await self.coordinator.async_send_command(self._device_id, command)
+                except (OSError, HomeAssistantError) as err:
+                    raise HomeAssistantError(error) from err
+                if not sent:
+                    raise HomeAssistantError(error)
+        pending.pop(self.schedule_channel, None)
         return True
 
     def packed_temperature_bounds(self, lower: float, upper: float) -> tuple[float, float]:

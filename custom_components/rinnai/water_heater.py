@@ -12,6 +12,7 @@ from homeassistant.components.water_heater import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -179,16 +180,49 @@ class RinnaiWaterHeaterEntity(RinnaiEntity, WaterHeaterEntity):
         if temperature is None:
             return
 
-        if not is_supported_temperature(
-            temperature, self.min_temp, self.max_temp,
-            self._attr_target_temperature_step,
-            self._entity_config.get("temperature_choices"),
-        ):
-            _LOGGER.warning(
-                "Device %s: unsupported temperature %s°C (range [%s, %s])",
-                self._device_id, temperature, self.min_temp, self.max_temp,
+        minimum, maximum = self.min_temp, self.max_temp
+        step = self._attr_target_temperature_step
+        choices = self._entity_config.get("temperature_choices")
+        if not is_supported_temperature(temperature, minimum, maximum, step, choices):
+            placeholders = {"temperature": str(temperature)}
+            if choices:
+                # The standard HA water heater UI cannot display holes in a range.
+                # Advertise the exact configured choices only when bounds are static.
+                static_bounds = not (
+                    self._min_temp_attribute
+                    or self._max_temp_attribute
+                    or self._entity_config.get("temperature_bounds_attribute")
+                )
+                if static_bounds and all(
+                    (
+                        item.get("step") == step
+                        and is_supported_temperature(item.get("min"), minimum, maximum, step)
+                        and is_supported_temperature(item.get("max"), minimum, maximum, step)
+                    ) if isinstance(item, dict)
+                    else is_supported_temperature(item, minimum, maximum, step)
+                    for item in choices
+                ):
+                    choice_text = ", ".join(
+                        f'{item["min"]}–{item["max"]}' if isinstance(item, dict) else str(item)
+                        for item in choices
+                    )
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN,
+                        translation_key="unsupported_temperature_choices",
+                        translation_placeholders={**placeholders, "choices": choice_text, "step": str(step)},
+                    )
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="unsupported_temperature_dynamic_choices",
+                    translation_placeholders=placeholders,
+                )
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unsupported_temperature",
+                translation_placeholders={
+                    **placeholders, "minimum": str(minimum), "maximum": str(maximum), "step": str(step)
+                },
             )
-            return
 
         if self._entity_config.get("c66l_hot_water_limits"):
             flame = str(self.get_state_value("burning_state")).upper()

@@ -153,6 +153,15 @@ def _install_homeassistant_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
     modules["homeassistant.const"].UnitOfTemperature = SimpleNamespace(CELSIUS="C")
     modules["homeassistant.const"].UnitOfTime = SimpleNamespace(HOURS="h")
     modules["homeassistant.exceptions"].HomeAssistantError = RuntimeError
+
+    class ServiceValidationError(RuntimeError):
+        def __init__(self, *, translation_domain, translation_key, translation_placeholders):
+            super().__init__(translation_key)
+            self.translation_domain = translation_domain
+            self.translation_key = translation_key
+            self.translation_placeholders = translation_placeholders
+
+    modules["homeassistant.exceptions"].ServiceValidationError = ServiceValidationError
     modules["homeassistant.core"].HomeAssistant = object
     modules["homeassistant.core"].callback = lambda func: func
     modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = object
@@ -670,8 +679,12 @@ async def test_e51_water_heater_uses_dynamic_temperature_bounds(
     assert entity.min_temp == 38
     assert entity.max_temp == 45
 
-    await entity.async_set_temperature(temperature=46)
-    await entity.async_set_temperature(temperature=37)
+    for value in (46, 37):
+        with pytest.raises(entity_modules.water_heater.ServiceValidationError) as error:
+            await entity.async_set_temperature(temperature=value)
+        assert error.value.translation_key == "unsupported_temperature"
+        assert error.value.translation_placeholders["minimum"] == "38"
+        assert error.value.translation_placeholders["maximum"] == "45"
     assert coordinator.commands == []
 
     await entity.async_set_temperature(temperature=45)
@@ -1593,7 +1606,8 @@ async def test_g58_combined_writes_preserve_latest_setpoint_and_device_bounds(en
     assert (heat._attr_native_min_value, heat._attr_native_max_value) == (35, 70)
     await asyncio.gather(water.async_set_temperature(temperature=45), heat.async_set_native_value(60))
     assert coordinator.commands == [{"tempSetting": "2D003705"}, {"tempSetting": "2D003C00"}]
-    await water.async_set_temperature(temperature=56)
+    with pytest.raises(entity_modules.water_heater.ServiceValidationError):
+        await water.async_set_temperature(temperature=56)
     with pytest.raises(ValueError):
         await heat.async_set_native_value(71)
     coordinator.state.raw_data.update(heatingTempBound="00000000", hotWaterTempBound="bad")
@@ -1662,12 +1676,17 @@ async def test_edit_water_schedule_updates_active_bitmap(entity_modules, model):
         schedule_config=profile["schedule_config"],
         schedule_channels=profile["schedule_channels"],
     )
+    coordinator.device.pending_schedules = {}
+    coordinator.async_read_bitmap_schedule = AsyncMock(
+        side_effect=[coordinator.state.raw_data["byteStr"], "0004" + "00" * 9 + "804001" + "00" * 3]
+    )
     config = next(s for s in profile["entities"]["text"] if s["mode_index"] == 4)
     editor = entity_modules.text.RinnaiGenericText(coordinator, "dev1", config)
     await editor.async_set_value("0,9,23")
     saved = coordinator.client.save_schedule_hour.await_args.args[1]
     assert saved == "0004" + "000000" * 3 + "804001" + "000000"
     assert coordinator.commands == [{"hotWaterReservationTime": "804001"}]
+    assert coordinator.optimistic_states == [{}]
 
 
 @pytest.mark.parametrize("model", ["02720E86", "0272000E"])
@@ -1739,7 +1758,8 @@ async def test_unrepresentable_water_targets_never_send_or_update(entity_modules
     entity = entity_modules.water_heater.RinnaiWaterHeaterEntity(coordinator, "dev1", config)
     previous_target = entity._attr_target_temperature
     for value in (41.5, 47.9, 60.1, float("nan"), float("inf"), True, "bad"):
-        await entity.async_set_temperature(temperature=value)
+        with pytest.raises(entity_modules.water_heater.ServiceValidationError):
+            await entity.async_set_temperature(temperature=value)
     assert coordinator.commands == []
     assert coordinator.refresh_count == 0
     assert entity._attr_target_temperature == previous_target
@@ -1753,7 +1773,19 @@ async def test_e89_does_not_send_or_round_across_low_temperature_gap(entity_modu
         coordinator, "dev1", profile["entities"]["water_heater"][0]
     )
     for value in (31, 32.5, 33, 34, 34.5, 48.5, 66):
-        await entity.async_set_temperature(temperature=value)
+        with pytest.raises(entity_modules.water_heater.ServiceValidationError) as error:
+            await entity.async_set_temperature(temperature=value)
+        exception = error.value
+        assert exception.translation_domain == "rinnai"
+        assert exception.translation_key == "unsupported_temperature_choices"
+        assert exception.translation_placeholders == {
+            "temperature": str(value), "choices": "32, 35–65", "step": "1"
+        }
+        if value == 33:
+            for locale in ("en", "zh-Hans"):
+                translations = json.loads((RINNAI_ROOT / f"translations/{locale}.json").read_text())
+                message = translations["exceptions"][exception.translation_key]["message"]
+                assert "32, 35–65" in message.format(**exception.translation_placeholders)
     assert coordinator.commands == []
     assert entity._attr_target_temperature == 40
 
