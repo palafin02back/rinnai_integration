@@ -2,6 +2,7 @@
     "name": "Rinnai Boiler G56",
     "features": {
         "heat_type": "G56_HEAT_OVEN",
+        "schedule_poll_interval": 900,
         "gas_consumption_digits": 8,
         "energy_data_keys": [
             "gasUsed",
