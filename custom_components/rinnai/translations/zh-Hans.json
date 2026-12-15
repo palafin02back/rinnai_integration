@@ -1,4 +1,9 @@
 {
+    "exceptions": {
+        "unsupported_temperature": {"message": "不支持设定 {temperature} °C。请选择 {minimum}–{maximum} °C，步长为 {step} °C。"},
+        "unsupported_temperature_choices": {"message": "{temperature} °C 不是可用档位。可选：{choices} °C，步长为 {step} °C。"},
+        "unsupported_temperature_dynamic_choices": {"message": "当前设备允许的温区和档位不支持 {temperature} °C。"}
+    },
     "config": {
         "abort": {
             "already_configured": "设备已经配置"

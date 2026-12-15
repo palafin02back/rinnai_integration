@@ -223,6 +223,14 @@ class RinnaiHeatingReservationSensor(RinnaiEntity, SensorEntity):
                 if idx == mode_index:
                     attrs["current_schedule"] = schedule_str
         
+        if key := self.active_bitmap_key:
+            bitmap = self.get_state_value(key)
+            reported = self.schedule_manager.format_bitmap(bitmap) if bitmap else None
+            attrs["reported_active_schedule"] = reported
+            attrs["active_schedule_matches"] = (
+                reported == attrs["current_schedule"]
+                if reported is not None and "current_schedule" in attrs else None
+            )
         self._attr_extra_state_attributes = attrs
 
 

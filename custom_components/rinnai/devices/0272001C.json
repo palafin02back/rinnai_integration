@@ -2,6 +2,7 @@
     "_comment": "RUS-**E75G-CY系列 热水器（高端型）",
     "name": "Rinnai Hot Water Heater E75",
     "features": {
+        "live_state_fields": ["hotWaterReservationTime"],
         "mqtt_command_format": "device_view_model",
         "gas_water_period_totals": true,
         "heat_type": "1",
@@ -26,6 +27,7 @@
         "msb_first": true
     },
     "processors": {
+        "hotWaterReservationTime": ["reported_schedule_bitmap"],
         "temporaryCycleInsulationTime": [
             {"func": "reported_hex_minutes", "args": [[30, 60, 90, 120, 150, 180, 210, 240]]}
         ],
@@ -148,6 +150,7 @@
                 "key": "hot_water_reservation",
                 "name": "热水预约状态",
                 "type": "reservation_sensor",
+                "schedule_channel": "hot_water",
                 "state_attribute": "byte_str"
             },
             {
@@ -212,6 +215,7 @@
                 "key": "hot_water_reservation_switch",
                 "name": "热水预约开关",
                 "type": "reservation_switch",
+                "schedule_channel": "hot_water",
                 "state_attribute": "byte_str"
             }
         ],
