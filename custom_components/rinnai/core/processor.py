@@ -217,6 +217,13 @@ def reported_fractional_setpoint(value: Any, lower: float, upper: float) -> floa
 
 
 @processor
+def reported_schedule_bitmap(value: Any) -> str | None:
+    """Normalize a reported 24-hour bitmap without treating absence as off."""
+    bitmap = _parse_bounded_hex(value, 6)
+    return f"{bitmap:06X}" if bitmap is not None else None
+
+
+@processor
 def reported_hex_minutes(value: Any, options: list[int]) -> int | None:
     """Read an unsigned hexadecimal duration, not a countdown."""
     if not isinstance(value, str) or not 1 <= len(value) <= 2:

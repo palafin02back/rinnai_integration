@@ -91,7 +91,7 @@ class RinnaiGenericSelect(RinnaiEntity, SelectEntity):
         except ValueError:
             return
 
-        raw_hex = self.get_state_value(self._state_attribute)
+        raw_hex = await self.schedule_for_edit()
         
         # First update mode index
         new_hex = self.schedule_manager.update_mode_index(raw_hex, mode_index)
@@ -130,9 +130,6 @@ class RinnaiGenericSelect(RinnaiEntity, SelectEntity):
                     new_hex = updated_hex
 
         if await self.save_selected_schedule(new_hex, mode_index):
-            await self.coordinator.async_refresh_schedule(
-                self._device_id, schedule_channel=self.schedule_channel
-            )
             self._attr_current_option = option
             self.async_write_ha_state()
 

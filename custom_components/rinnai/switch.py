@@ -76,6 +76,9 @@ class RinnaiHeatingReservationSwitch(RinnaiEntity, SwitchEntity):
             return
 
         raw_hex = self.get_state_value(self._state_attribute)
+        if self.active_bitmap_key and not self.schedule_manager.validate_hex(raw_hex):
+            self._attr_is_on = None
+            return
         self._attr_is_on = self.schedule_manager.parse_status(raw_hex)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -92,7 +95,7 @@ class RinnaiHeatingReservationSwitch(RinnaiEntity, SwitchEntity):
         if not self.schedule_manager:
             return
 
-        raw_hex = self.get_state_value(self._state_attribute)
+        raw_hex = await self.schedule_for_edit()
         new_hex = self.schedule_manager.update_status(raw_hex, is_on)
 
         if not new_hex:
@@ -104,14 +107,7 @@ class RinnaiHeatingReservationSwitch(RinnaiEntity, SwitchEntity):
         if is_on:
             await self._prepare_enable()
 
-        if await self.coordinator.client.save_schedule_hour(
-            self._device_id,
-            new_hex,
-            schedule_channel=self.schedule_channel,
-        ):
-            await self.coordinator.async_refresh_schedule(
-                self._device_id, schedule_channel=self.schedule_channel
-            )
+        if await self.save_selected_schedule(new_hex, None):
             self._attr_is_on = is_on
             self.async_write_ha_state()
         else:
