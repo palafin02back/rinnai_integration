@@ -36,6 +36,7 @@ async def schedule(client_env, monkeypatch, request):
     device.update_state(state)
     coordinator = object.__new__(RinnaiCoordinator)
     coordinator._devices = {DEVICE_ID: device}
+    coordinator._next_schedule_poll = {}
     coordinator.data = {"device_states": {DEVICE_ID: device.state}}
     coordinator.client = client
     coordinator.hass = SimpleNamespace(create_task=lambda coro: coro.close())
