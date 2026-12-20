@@ -47,6 +47,7 @@ class RinnaiCoordinator(DataUpdateCoordinator):
         self._first_update = True
         self._devices: dict[str, RinnaiDevice] = {}
         self._last_http_update: dict[str, float] = {}
+        self._next_schedule_poll: dict[str, float] = {}
         self.data = {"devices": {}, "device_states": {}}
 
         self._store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
@@ -123,7 +124,7 @@ class RinnaiCoordinator(DataUpdateCoordinator):
                 for device_id in self.client.devices:
                     await self.async_refresh_schedule(device_id)
             else:
-                _LOGGER.debug("Skipping HTTP device fetch, using MQTT data only")
+                _LOGGER.debug("Refreshing cached device states and due HTTP data")
                 current_time = time.time()
                 for device_id in self.client.devices:
                     device_state = self.client.device_states.get(device_id, {})
@@ -134,6 +135,13 @@ class RinnaiCoordinator(DataUpdateCoordinator):
                             self._last_http_update[device_id] = current_time
 
                 self._process_device_states()
+                for device_id, due in tuple(self._next_schedule_poll.items()):
+                    device = self._devices.get(device_id)
+                    if not device or device.schedule_lock.locked() or time.monotonic() < due:
+                        continue
+                    # Edits already hold this lock through their immediate readback.
+                    async with device.schedule_lock:
+                        await self.async_refresh_schedule(device_id, notify=False)
 
             # Fetch consumption data for all applicable devices (throttled to once per 6 hours)
             current_time = time.time()
@@ -193,6 +201,13 @@ class RinnaiCoordinator(DataUpdateCoordinator):
         self._process_device_states()
         self.async_set_updated_data(self.data)
 
+    def _notify_device_update(self) -> None:
+        """Frequent MQTT pushes must not keep resetting the HA poll timer."""
+        if self.data and self._next_schedule_poll and self.last_update_success:
+            self.async_update_listeners()
+        else:
+            self.async_set_updated_data(self.data)
+
     def _handle_device_update(self, device_id: str, data: dict[str, Any]) -> None:
         """Handle real-time update from client."""
         if device_id not in self._devices:
@@ -211,7 +226,7 @@ class RinnaiCoordinator(DataUpdateCoordinator):
             _LOGGER.info(
                 "Device %s online status updated to: %s", device_id, data["_online"]
             )
-            self.async_set_updated_data(self.data)
+            self._notify_device_update()
             return
 
         if not self._devices[device_id].online:
@@ -219,7 +234,7 @@ class RinnaiCoordinator(DataUpdateCoordinator):
             self._devices[device_id].online = True
 
         self._devices[device_id].update_state(data, is_command=False)
-        self.async_set_updated_data(self.data)
+        self._notify_device_update()
 
         # Save energy data when an energy update arrives (stg/ topic keys present)
         device = self._devices[device_id]
@@ -303,20 +318,31 @@ class RinnaiCoordinator(DataUpdateCoordinator):
         return table
 
     async def async_refresh_schedule(
-        self, device_id: str, schedule_channel: str | None = None
+        self, device_id: str, schedule_channel: str | None = None, *, notify: bool = True
     ) -> None:
-        """Refresh schedule info for a device."""
+        """Refresh schedule info; regular coordinator ticks already notify listeners."""
         device = self._devices.get(device_id)
         if not device or not device.config or "get_schedule" not in device.config.supported_requests:
             return
         _LOGGER.debug("Refreshing schedule info for device: %s", device_id)
+        interval = device.config.features.get("schedule_poll_interval")
+        if interval:
+            # Throttle failed attempts too. Explicit post-save reads never wait.
+            self._next_schedule_poll[device_id] = time.monotonic() + interval
         schedule_data = await self.client.get_schedule_info(
             device_id, schedule_channel=schedule_channel
         )
-        if schedule_data:
-            if device_id in self._devices:
-                self._devices[device_id].update_from_api_data(schedule_data)
-                self.async_set_updated_data(self.data)
+        if not isinstance(schedule_data, dict) or not schedule_data:
+            return
+        if self._devices.get(device_id) is not device:
+            return
+        if interval:
+            self.client.device_states.setdefault(device_id, {}).update(schedule_data)
+            device.update_state(schedule_data, is_command=False)
+        else:
+            device.update_from_api_data(schedule_data)
+        if notify:
+            self.async_set_updated_data(self.data)
 
     def get_device(self, device_id: str) -> RinnaiDevice | None:
         """Get device by ID."""

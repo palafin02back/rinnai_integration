@@ -31,6 +31,7 @@ from .entity_utils import (
     normalize_dynamic_mqtt_code,
 )
 from .mqtt_client import RinnaiMQTTClient
+from .schedule_manager import RinnaiScheduleManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -313,6 +314,13 @@ class RinnaiClient:
             cached = self.device_states.get(device_id, {})
             snapshot = {key: cached[key] for key in keys if key in cached}
             snapshot.update(self._validated_state(self._canonical_state(state, config), keys))
+            # A general device snapshot may omit the separately queried schedule
+            # or still contain the pre-save value. Keep the latest schedule read.
+            if config and config.features.get("schedule_poll_interval"):
+                if "byteStr" in cached:
+                    snapshot["byteStr"] = cached["byteStr"]
+                elif not self._valid_schedule_table(config, snapshot.get("byteStr")):
+                    snapshot.pop("byteStr", None)
             if live_fields:
                 if "_online" in cached:
                     snapshot["_online"] = cached["_online"]
@@ -444,6 +452,17 @@ class RinnaiClient:
         config = self._device_configs.get(device_id)
         channels = getattr(config, "schedule_channels", {}) if config else {}
         if not channels:
+            if config and config.features.get("schedule_poll_interval"):
+                revisions = self._live_revisions.setdefault(device_id, {})
+                before = revisions.get("byteStr")
+                response = await self.perform_request(device_id, "get_schedule")
+                if not isinstance(response, dict) or revisions.get("byteStr") != before:
+                    return None
+                table = response.get("byteStr")
+                if not self._valid_schedule_table(config, table):
+                    return None
+                # The schedule endpoint is not authoritative for other device fields.
+                return {"byteStr": table}
             return await self.perform_request(device_id, "get_schedule")
 
         if schedule_channel is not None:
@@ -522,6 +541,13 @@ class RinnaiClient:
         result = await self.perform_request(device_id, "save_schedule", success_only=True, **kwargs)
         return bool(result)
 
+    @staticmethod
+    def _valid_schedule_table(config: Any, table: Any) -> bool:
+        """Only accept complete single-channel tables with a known on/off byte."""
+        manager = RinnaiScheduleManager(config.schedule_config)
+        start = manager.status_byte_index * 2
+        return manager.validate_hex(table) and table[start:start + 2] in ("00", "01")
+
     @callback
     def _handle_state_update(self, device_id: str, state_data: dict[str, Any]) -> None:
         """Handle state updates from MQTT."""
@@ -539,6 +565,18 @@ class RinnaiClient:
                 if reservation_key in state_data:
                     changes["byteStr"] = state_data[reservation_key]
                     break
+        elif config and config.features.get("schedule_poll_interval"):
+            # Only this profile's heating report belongs to the schedule switch.
+            key = config.state_mapping["reservation_mode"]
+            table = changes.get(key, changes.get("byteStr"))
+            if table is not None and self._valid_schedule_table(config, table):
+                changes["byteStr"] = table
+                revisions = self._live_revisions.setdefault(device_id, {})
+                revisions["byteStr"] = revisions.get("byteStr", 0) + 1
+            else:
+                changes.pop("byteStr", None)
+                if not changes:
+                    return
         else:
             # Legacy single-channel configs expose their reservation as byteStr.
             for reservation_key in ("heatingReservationMode", "hotWaterReservationMode"):
