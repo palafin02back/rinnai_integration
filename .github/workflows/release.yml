@@ -87,8 +87,11 @@ jobs:
             if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
             gh release create "$TAG" --verify-tag --draft --title "Release $TAG" --generate-notes "${flags[@]}"
           fi
-          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+          asset_exists=$(gh release view "$TAG" --json assets --jq '[.assets[].name] | any(. == "'$TAG'.zip")')
+          if [[ "$asset_exists" != true ]]; then
             gh release upload "$TAG" "$archive" --clobber
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
             gh release edit "$TAG" --draft=false
           fi
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fx "$TAG.zip"
